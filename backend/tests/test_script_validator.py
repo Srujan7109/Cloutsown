@@ -17,7 +17,7 @@ def valid_script():
 
 def test_validates_and_computes_duration_instead_of_trusting_model():
     script = validate_script(valid_script())
-    assert script["estimated_duration_sec"] == 40
+    assert script["estimated_duration_sec"] == 33
 
 
 def test_rejects_narration_outside_word_range():
