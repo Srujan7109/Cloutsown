@@ -6,6 +6,7 @@ class ScriptValidationError(ValueError):
 
 
 REQUIRED_FIELDS = ("hook", "narration", "caption_text", "hashtags")
+SPEAKING_WORDS_PER_SECOND = 3.0
 
 
 def validate_script(data: object) -> dict:
@@ -35,5 +36,5 @@ def validate_script(data: object) -> dict:
         )
 
     result = dict(data)
-    result["estimated_duration_sec"] = round(word_count / 2.5)
+    result["estimated_duration_sec"] = round(word_count / SPEAKING_WORDS_PER_SECOND)
     return result

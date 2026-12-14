@@ -48,4 +48,4 @@ There is no database or web API in this step. Provider access depends on valid k
 
 ## 7. Decisions and why
 
-Project inputs are saved with each script so regeneration can repeat the original request. Duration is rounded from 2.5 spoken words per second. The app loads API keys from the repository root `.env`, keeping credentials out of code and output.
+Project inputs are saved with each script so regeneration can repeat the original request. Duration is rounded from 3.0 spoken words per second. The app loads API keys from the repository root `.env`, keeping credentials out of code and output.

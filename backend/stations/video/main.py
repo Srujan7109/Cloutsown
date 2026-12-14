@@ -80,8 +80,8 @@ def run_station(args: argparse.Namespace) -> None:
 
     script_path = project / "script.json"
     script = _read_json(script_path)
-    if not args.force and script.get("status") != "captions_done":
-        raise ValueError('Video run requires script.json status "captions_done" (or use --force for testing)')
+    if not args.force and script.get("status") not in {"captions_done", "video_pending_approval"}:
+        raise ValueError('Video run requires script.json status "captions_done" or "video_pending_approval" (or use --force for testing)')
     voice = project / "voice.mp3"
     voice_json = project / "voice.json"
     captions_path = project / "captions.json"

@@ -238,6 +238,7 @@ Commit after each working step with a clear message.
 - Step 1 uses a local CLI and stores approval status in `script.json`; Supabase and FastAPI are deferred.
 - Voice settings for the stories account live in `backend/config/voice.json`.
 - Caption model settings live in `backend/config/captions.json`; `captions.json` holds words only, and the video station groups words into on-screen lines.
+- The pipeline controller lives in `backend/pipeline/`, run with `python -m pipeline`.
 
 ## 15. Open issues
 
