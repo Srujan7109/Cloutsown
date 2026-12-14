@@ -1,0 +1,22 @@
+{
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "tail_sec": 0.6,
+  "crop": "center",
+  "caption": {
+    "font": "Arial",
+    "font_size": 68,
+    "primary_color": "&H00FFFFFF",
+    "highlight_color": "&H0000FFFF",
+    "outline_color": "&H00000000",
+    "outline_px": 4,
+    "vertical_position": 1120,
+    "max_words_per_line": 3,
+    "uppercase": true
+  },
+  "music": { "volume": 0.10, "fade_in_sec": 1, "fade_out_sec": 1.5 },
+  "encoder_preference": ["h264_nvenc", "libx264"],
+  "quality": 21,
+  "audio_bitrate": "192k"
+}

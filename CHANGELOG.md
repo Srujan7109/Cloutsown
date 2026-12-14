@@ -1,0 +1,4 @@
+- Step 1: Added the local script station with Gemini and Groq generation, validation, approval, and regeneration.
+- Step 2: Added the Kokoro and Edge voice station with pronunciation preparation, measured MP3 output, and voice samples.
+- Step 3: Added local word-timed captions with validation and a timing preview command.
+- Added the Step 4 video station with configurable captions and FFmpeg rendering.

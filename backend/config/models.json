@@ -1,0 +1,14 @@
+{
+  "providers": {
+    "gemini": {
+      "key_env": "GEMINI_API_KEY",
+      "model": "gemini-3.8-flash",
+      "timeout_seconds": 90
+    },
+    "groq": {
+      "key_env": "GROQ_API_KEY",
+      "model": "llama-3.3-70b-versatile",
+      "timeout_seconds": 90
+    }
+  }
+}
