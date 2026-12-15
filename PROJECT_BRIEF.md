@@ -63,6 +63,7 @@ Both are personal Instagram accounts for now. They will be converted to Creator 
 - Nothing is posted without explicit owner approval.
 - Approval gates: after script, after final video, before posting.
 - Every gate offers three actions: **Approve, Edit, Regenerate.**
+- Cloutsown never posts to Instagram and never collects data from Instagram by automation. The owner posts manually. Official API is a possible last step.
 
 ### Instagram limits
 - Use only Instagram's official API. No scraping, no unofficial automation, no bots.
@@ -192,10 +193,10 @@ reelflow/
 | 4 | Video station | Inputs produce a watchable 9:16 `final.mp4` with synced captions |
 | 5 | Pipeline controller | One command runs idea to final video, pausing at approval gates |
 | 6 | Dashboard (local files, no Supabase) | Owner can review and approve projects in the browser |
-| 7 | Instagram posting | A reel can be scheduled and posted to the test account |
-| 8 | Instagram analytics and Supabase | Dashboard shows Instagram and project analytics |
+| 7 | Post kit and tracking | Owner can prepare, schedule manually, mark posts, and enter results |
+| 8 | Screenshot import of analytics | Owner-supplied screenshots are read by a vision model and confirmed by the owner |
 | 9 | Tech-account mode | Owner's own video gets auto-captioned and edited |
-
+| Last | Optional official API | Consider only after the manual workflow is complete |
 Only work on the step the owner names. Do not start the next step early.
 
 ## 12. Code quality rules (read carefully)
@@ -240,6 +241,7 @@ Commit after each working step with a clear message.
 - Caption model settings live in `backend/config/captions.json`; `captions.json` holds words only, and the video station groups words into on-screen lines.
 - The pipeline controller lives in `backend/pipeline/`, run with `python -m pipeline`.
 - The Step 6 dashboard runs locally on `127.0.0.1` with no login; project data stays in local folders.
+- Step 7 is a local post kit and owner-entered results tracker; Instagram actions remain manual.
 
 ## 15. Open issues
 

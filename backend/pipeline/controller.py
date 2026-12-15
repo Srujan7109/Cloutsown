@@ -140,7 +140,7 @@ def advance_non_gate_step(project: str | Path) -> str:
     folder = project_path(project)
     script = _read_script(folder)
     status = script.get("status")
-    if status in {"script_pending", "video_pending_approval", "video_approved"}:
+    if status in {"script_pending", "video_pending_approval", "video_approved", "scheduled", "posted"}:
         return status
     step = STEPS.get(status)
     if step is None:
@@ -254,7 +254,8 @@ def project_status(project: str | Path) -> dict:
     status = script.get("status", "unknown")
     action = {"script_pending": "approve or regenerate script", "script_approved": "run voice",
               "voice_done": "run captions", "captions_done": "render video",
-              "video_pending_approval": "approve or re-render video", "video_approved": "complete"}.get(status, "inspect project")
+              "video_pending_approval": "approve or re-render video", "video_approved": "prepare post kit",
+              "scheduled": "post at the time you chose", "posted": "track results"}.get(status, "inspect project")
     return {"project": folder, "status": status, "files": files, "next_action": action}
 
 

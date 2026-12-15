@@ -1,0 +1,8 @@
+{
+  "caption_ai_note": "AI-generated story.",
+  "max_hashtags": 30,
+  "max_caption_chars": 2200,
+  "timezone": "Asia/Kolkata",
+  "reminder_grace_minutes": 30,
+  "posting_windows": ["19:00-21:00"]
+}

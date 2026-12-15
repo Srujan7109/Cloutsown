@@ -182,6 +182,53 @@ def test_video_range(client):
     assert response.headers["content-range"] == "bytes 2-5/10"
 
 
+def test_video_download_header_keeps_range_support(client):
+    folder = add_project(main.PROJECTS, status="video_approved", final=True)
+    response = client.get(f"/api/projects/{folder.name}/video?download=1", headers={"Range": "bytes=1-3"})
+    assert response.status_code == 206
+    assert response.content == b"123"
+    assert response.headers["content-disposition"] == f'attachment; filename="{folder.name}.mp4"'
+
+
+def test_post_state_requires_explicit_marks_and_undo(client):
+    folder = add_project(main.PROJECTS, status="video_approved")
+    path = f"/api/projects/{folder.name}/post/mark"
+    assert client.post(path, json={"state": "scheduled", "instagram_scheduled_at": "2026-12-16T19:30:00+05:30"}).status_code == 200
+    assert json.loads((folder / "script.json").read_text())["status"] == "scheduled"
+    assert client.post(path, json={"state": "undo"}).json()["state"] == "kit_ready"
+    assert json.loads((folder / "script.json").read_text())["status"] == "video_approved"
+    client.post(path, json={"state": "scheduled"})
+    client.post(path, json={"state": "posted", "instagram_url": "https://www.instagram.com/reel/abc/"})
+    assert json.loads((folder / "script.json").read_text())["status"] == "posted"
+    assert client.post(path, json={"state": "undo"}).json()["state"] == "scheduled_in_instagram"
+
+
+def test_post_and_result_validation_and_crud(client):
+    folder = add_project(main.PROJECTS, status="video_approved")
+    base = f"/api/projects/{folder.name}"
+    assert client.put(base + "/post", json={"planned_at": "2026-12-16T19:00:00"}).status_code == 422
+    assert client.put(base + "/post", json={"instagram_url": "https://evil.example"}).status_code == 422
+    assert client.put(base + "/post", json={"notes": "Owner note", "planned_at": "2026-12-16T19:00:00+05:30"}).status_code == 200
+    metrics = {"views": 12, "likes": 2, "comments": 1, "shares": 0, "saves": 3}
+    assert client.post(base + "/results", json={"label": "day 1", **{**metrics, "views": -2}}).status_code == 422
+    assert client.post(base + "/results", json={"label": "day 1", **metrics}).status_code == 201
+    assert client.put(base + "/results/0", json={"label": "day 2", **{**metrics, "views": 30}}).json()[0]["views"] == 30
+    assert client.delete(base + "/results/0").json() == []
+
+
+def test_schedule_order_and_overdue(client):
+    first = add_project(main.PROJECTS, "first", status="scheduled")
+    second = add_project(main.PROJECTS, "second", status="video_approved")
+    for folder, planned in ((first, "2020-01-01T19:00:00+05:30"), (second, "2026-12-17T19:00:00+05:30")):
+        (folder / "post.json").write_text(json.dumps({"caption": "", "state": "scheduled_in_instagram" if folder == first else "kit_ready",
+            "planned_at": planned, "account": "", "instagram_scheduled_at": None, "instagram_url": None,
+            "posted_at": None, "notes": "", "checklist": {}}))
+    rows = client.get("/api/schedule").json()
+    assert [row["id"] for row in rows] == ["first", "second"]
+    assert rows[0]["overdue"] is True
+    assert rows[1]["overdue"] is False
+
+
 def test_analytics_numbers(client):
     folder = add_project(main.PROJECTS)
     (folder / "voice.json").write_text(json.dumps({"duration_sec": 20}))
@@ -190,6 +237,23 @@ def test_analytics_numbers(client):
     assert data["average_narration_words"] == 105
     assert data["average_voice_duration_sec"] == 20
     assert data["posted"] == 0
+
+
+def test_analytics_uses_latest_owner_entered_result_per_project(client):
+    first = add_project(main.PROJECTS, "first", status="posted")
+    second = add_project(main.PROJECTS, "second", status="posted")
+    fields = {"likes": 0, "comments": 0, "shares": 0, "saves": 0}
+    (first / "results.json").write_text(json.dumps([
+        {"logged_at": "2026-12-14T10:00:00+05:30", "label": "day 1", "views": 10, **fields},
+        {"logged_at": "2026-12-15T10:00:00+05:30", "label": "day 2", "views": 30, "avg_watch_sec": 4, **fields},
+    ]))
+    (second / "results.json").write_text(json.dumps([
+        {"logged_at": "2026-12-15T10:00:00+05:30", "label": "day 1", "views": 20, **fields},
+    ]))
+    data = client.get("/api/analytics").json()
+    assert data["totals"]["views"] == 50
+    assert data["genre_results"]["Mystery"]["average_views"] == 25
+    assert len(data["reels"]) == 2
 
 
 def test_analytics_separates_invalid_projects(client):
@@ -208,6 +272,17 @@ def test_suggestions_use_mocked_llm(client, monkeypatch):
     assert response.status_code == 200
     assert len(response.json()["ideas"]) == 5
     assert json.loads(main.SUGGESTIONS_PATH.read_text())["provider"] == "groq"
+
+
+def test_suggestions_send_latest_views_with_one_call(client, monkeypatch):
+    folder = add_project(main.PROJECTS, status="posted")
+    (folder / "results.json").write_text(json.dumps([{"logged_at": "2026-12-15T00:00:00+05:30", "label": "day 1", "views": 77,
+                                                       "likes": 1, "comments": 0, "shares": 0, "saves": 2}]))
+    calls = []
+    raw = json.dumps([{"genre": "Mystery", "idea": f"Different idea {i}"} for i in range(5)])
+    monkeypatch.setattr(main, "generate_text", lambda provider, prompt: (calls.append(prompt) or (raw, "mock-model")))
+    assert client.post("/api/suggestions/generate", json={}).status_code == 200
+    assert len(calls) == 1 and '"latest_views": 77' in calls[0]
 
 
 def test_health_never_leaks_keys(client, monkeypatch):

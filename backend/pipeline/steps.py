@@ -13,4 +13,6 @@ STATUSES = (
     "captions_done",
     "video_pending_approval",
     "video_approved",
+    "scheduled",
+    "posted",
 )
