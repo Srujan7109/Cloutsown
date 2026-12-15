@@ -3,3 +3,4 @@
 - Step 3: Added local word-timed captions with validation and a timing preview command.
 - Added the Step 4 video station with configurable captions and FFmpeg rendering.
 - Step 5: Added a resumable pipeline controller with explicit script and video approval gates.
+- Step 6: Added a local dashboard and FastAPI API backed by project folders, with approvals, analytics, and story suggestions.

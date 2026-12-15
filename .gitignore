@@ -15,6 +15,7 @@
 # Generated project outputs; retain the empty project folder
 projects/*
 !projects/.gitkeep
+data/
 
 # Large and local assets; retain empty asset folders
 assets/*

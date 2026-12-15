@@ -13,8 +13,8 @@ from pathlib import Path
 
 from dotenv import dotenv_values
 
-from stations.script.generator import generate_script, regenerate_script
-from stations.video.main import _asset_folder, approve as approve_video, run_station
+from stations.script.generator import generate_script, regenerate_script as regenerate_script_station
+from stations.video.main import _asset_folder, approve as approve_video_station, run_station
 from stations.voice.runner import run_voice
 from stations.captions.runner import run_captions
 from .steps import STEPS
@@ -95,14 +95,12 @@ def _gate1(project: Path) -> bool:
     while True:
         choice = input("[a]pprove / [r]egenerate / [q]uit: ").strip().lower()
         if choice == "a":
-            script["status"] = "script_approved"
-            _write_script(project, script)
+            approve_script(project)
             return True
         if choice == "r":
             provider = script.get("provider", "gemini")
             preflight(provider)
-            _timed("script regenerate", regenerate_script, project, provider, project=project,
-                   retry_command=f'python -m stations.script regenerate "{project}" --provider {provider}')
+            regenerate_script(project, provider)
             return _gate1(project)
         if choice == "q":
             return False
@@ -119,18 +117,85 @@ def _gate2(project: Path) -> bool:
     while True:
         choice = input("[a]pprove / [r]e-render with a new random clip / [q]uit: ").strip().lower()
         if choice == "a":
-            _timed("video approve", approve_video, str(project), project=project)
+            approve_video(project)
             return True
         if choice == "r":
-            args = Namespace(project=str(project), preview=False, clip=None, start=None,
-                             seed=random.SystemRandom().randint(0, 2**32 - 1), no_music=False, force=False)
-            _timed("video re-render", run_station, args, project=project)
+            rerender_video(project)
             metadata = json.loads((project / "video.json").read_text(encoding="utf-8"))
             print(f"Final video: {project / 'final.mp4'}\nVideo length: {metadata.get('duration', 'unknown')}")
             continue
         if choice == "q":
             return False
         print("Choose a, r, or q.")
+
+
+def detect_gate(project: str | Path) -> str | None:
+    """Return the approval gate at this project, if any."""
+    status = _read_script(project_path(project)).get("status")
+    return {"script_pending": "script", "video_pending_approval": "video"}.get(status)
+
+
+def advance_non_gate_step(project: str | Path) -> str:
+    """Run one station step; approval gates are left untouched."""
+    folder = project_path(project)
+    script = _read_script(folder)
+    status = script.get("status")
+    if status in {"script_pending", "video_pending_approval", "video_approved"}:
+        return status
+    step = STEPS.get(status)
+    if step is None:
+        raise PipelineError(f"No next pipeline step for status {status!r}.")
+    if step == "voice":
+        _timed("voice", run_voice, folder, VOICE_CONFIG, PRONUNCIATIONS, project=folder)
+    elif step == "captions":
+        _timed("captions", run_captions, folder, CAPTIONS_CONFIG, project=folder)
+    else:
+        args = Namespace(project=str(folder), preview=False, clip=None, start=None,
+                         seed=None, no_music=False, force=False)
+        _timed("video", run_station, args, project=folder)
+    return _read_script(folder).get("status", status)
+
+
+def approve_script(project: str | Path) -> dict:
+    folder = project_path(project)
+    script = _read_script(folder)
+    if script.get("status") != "script_pending":
+        raise PipelineError("Script can only be approved while status is script_pending.")
+    script["status"] = "script_approved"
+    _write_script(folder, script)
+    return script
+
+
+def regenerate_script(project: str | Path, provider: str | None = None) -> dict:
+    folder = project_path(project)
+    script = _read_script(folder)
+    if script.get("status") != "script_pending":
+        raise PipelineError("Script can only be regenerated while status is script_pending.")
+    selected = provider or script.get("provider", "gemini")
+    return _timed("script regenerate", regenerate_script_station, folder, selected, project=folder,
+                  retry_command=f'python -m stations.script regenerate "{folder}" --provider {selected}')
+
+
+def approve_video(project: str | Path) -> dict:
+    folder = project_path(project)
+    if detect_gate(folder) != "video":
+        raise PipelineError("Video can only be approved while status is video_pending_approval.")
+    def approve_and_confirm(project_arg: str) -> None:
+        approve_video_station(project_arg)
+        if _read_script(folder).get("status") != "video_approved":
+            raise PipelineError("Video approval did not update script.json to video_approved.")
+    _timed("video approve", approve_and_confirm, str(folder), project=folder)
+    return _read_script(folder)
+
+
+def rerender_video(project: str | Path) -> str:
+    folder = project_path(project)
+    if detect_gate(folder) != "video":
+        raise PipelineError("Video can only be re-rendered while status is video_pending_approval.")
+    args = Namespace(project=str(folder), preview=False, clip=None, start=None,
+                     seed=random.SystemRandom().randint(0, 2**32 - 1), no_music=False, force=False)
+    _timed("video re-render", run_station, args, project=folder)
+    return _read_script(folder).get("status", "video_pending_approval")
 
 
 def _advance(project: Path) -> str:
@@ -145,18 +210,7 @@ def _advance(project: Path) -> str:
     if status == "video_approved":
         print("Pipeline complete: video_approved")
         return status
-    step = STEPS.get(status)
-    if step is None:
-        raise PipelineError(f"No next pipeline step for status {status!r}.")
-    if step == "voice":
-        _timed("voice", run_voice, project, VOICE_CONFIG, PRONUNCIATIONS, project=project)
-    elif step == "captions":
-        _timed("captions", run_captions, project, CAPTIONS_CONFIG, project=project)
-    else:
-        args = Namespace(project=str(project), preview=False, clip=None, start=None,
-                         seed=None, no_music=False, force=False)
-        _timed("video", run_station, args, project=project)
-    return _read_script(project).get("status", status)
+    return advance_non_gate_step(project)
 
 
 def next_step(project: str | Path, provider: str | None = None) -> str:

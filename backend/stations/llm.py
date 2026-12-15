@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -17,6 +18,17 @@ CONFIG_PATH = BACKEND_DIR / "config" / "models.json"
 
 class LLMError(RuntimeError):
     """An LLM request could not be completed."""
+
+
+def _provider_error(provider: str, model: str, key: str, exc: Exception) -> str:
+    status = getattr(exc, "status_code", None)
+    response = getattr(exc, "response", None)
+    status = status or getattr(response, "status_code", None) or "unknown"
+    message = str(getattr(exc, "message", None) or exc)
+    message = re.sub(r"(?i)(bearer\s+)[^\s,;]+", r"\1[redacted]", message)
+    message = message.replace(key, "[redacted]") if key else message
+    message = re.sub(r"(?i)(api[_ -]?key\s*[:=]\s*)[^\s,;]+", r"\1[redacted]", message)
+    return f"{provider}: model '{model}' request failed ({status}): {message}"
 
 
 def _settings(provider: str) -> tuple[dict, dict]:
@@ -64,8 +76,7 @@ def generate_text(provider: str, prompt: str) -> tuple[str, str]:
             )
             text = response.choices[0].message.content
     except Exception as exc:
-        # SDK exceptions can include request details; expose only a safe error type.
-        raise LLMError(f"{provider} request failed ({type(exc).__name__}).") from None
+        raise LLMError(_provider_error(provider, model, api_key, exc)) from None
 
     if not isinstance(text, str) or not text.strip():
         raise LLMError(f"{provider} returned an empty response.")

@@ -137,3 +137,18 @@ def regenerate_script(project_folder: Path, provider: str = "gemini") -> dict:
         (project_folder / f"script.v{version}.json").replace(script_path)
         raise
     return script
+
+
+def edit_script(project_folder: Path, updates: dict) -> dict:
+    """Validate and save owner edits without dropping project metadata."""
+    script_path = project_folder / "script.json"
+    try:
+        script = json.loads(script_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ScriptGenerationError(f"Cannot read {script_path}: {exc}") from exc
+    if script.get("status") != "script_pending":
+        raise ScriptGenerationError("Script edits are only allowed while status is script_pending.")
+    edited = validate_script({**script, **updates})
+    script.update(edited)
+    script_path.write_text(json.dumps(script, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return script

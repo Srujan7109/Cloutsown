@@ -191,9 +191,9 @@ reelflow/
 | 3 | Captions station | `voice.mp3` produces `captions.json` with accurate word timings |
 | 4 | Video station | Inputs produce a watchable 9:16 `final.mp4` with synced captions |
 | 5 | Pipeline controller | One command runs idea to final video, pausing at approval gates |
-| 6 | Basic dashboard + approvals | Owner can approve/regenerate in the browser |
-| 7 | Post station | A reel can be scheduled and posted to the test account |
-| 8 | Analytics + suggestions | Dashboard shows numbers and a next-topic suggestion |
+| 6 | Dashboard (local files, no Supabase) | Owner can review and approve projects in the browser |
+| 7 | Instagram posting | A reel can be scheduled and posted to the test account |
+| 8 | Instagram analytics and Supabase | Dashboard shows Instagram and project analytics |
 | 9 | Tech-account mode | Owner's own video gets auto-captioned and edited |
 
 Only work on the step the owner names. Do not start the next step early.
@@ -239,6 +239,7 @@ Commit after each working step with a clear message.
 - Voice settings for the stories account live in `backend/config/voice.json`.
 - Caption model settings live in `backend/config/captions.json`; `captions.json` holds words only, and the video station groups words into on-screen lines.
 - The pipeline controller lives in `backend/pipeline/`, run with `python -m pipeline`.
+- The Step 6 dashboard runs locally on `127.0.0.1` with no login; project data stays in local folders.
 
 ## 15. Open issues
 
