@@ -7,7 +7,7 @@ import os
 import re
 import shutil
 import threading
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo
@@ -211,9 +211,15 @@ def health() -> dict:
     def has_key(provider: str) -> bool:
         name = config["providers"][provider]["key_env"]
         return bool(os.environ.get(name) or env.get(name))
+    def count_assets(folder: Path, extensions: set[str]) -> int:
+        if not folder.is_dir():
+            return 0
+        return sum(1 for path in folder.rglob("*") if path.is_file() and path.suffix.lower() in extensions)
     return {"ffmpeg": bool(shutil.which("ffmpeg")), "ffprobe": bool(shutil.which("ffprobe")),
             "models": {provider: config["providers"][provider]["model"] for provider in ("gemini", "groq")},
-            "gemini_key": has_key("gemini"), "groq_key": has_key("groq")}
+            "gemini_key": has_key("gemini"), "groq_key": has_key("groq"),
+            "gameplay_clips": count_assets(controller.REPO_ROOT / "assets" / "gameplay", {".mp4", ".mov", ".mkv", ".webm", ".avi"}),
+            "music_tracks": count_assets(controller.REPO_ROOT / "assets" / "music", {".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"})}
 
 
 @app.get("/api/projects")
@@ -480,6 +486,54 @@ def schedule() -> list[dict]:
         items.append({"id": folder.name, "genre": _script(folder).get("genre", ""), "hook": _script(folder).get("hook", ""),
                       "status": _script(folder).get("status"), "post_state": post.get("state"), "planned_at": post["planned_at"], "overdue": overdue})
     return sorted(items, key=lambda item: datetime.fromisoformat(item["planned_at"]).astimezone(timezone.utc))
+
+
+@app.get("/api/calendar")
+def calendar(month: str) -> list[dict]:
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month or ""):
+        raise HTTPException(400, detail={"error": "Month must use YYYY-MM"})
+    year, month_number = map(int, month.split("-"))
+    try:
+        month_start = datetime.combine(date(year, month_number, 1), datetime.min.time(), ZoneInfo("Asia/Kolkata"))
+    except ValueError as exc:
+        raise HTTPException(400, detail={"error": "Invalid month"}) from exc
+    month_end = datetime.combine(date(year + (month_number == 12), month_number % 12 + 1, 1), datetime.min.time(), ZoneInfo("Asia/Kolkata"))
+    settings = postkit.config()
+    now = datetime.now(ZoneInfo("Asia/Kolkata"))
+    events: list[dict] = []
+
+    def add(folder: Path, script: dict, post: dict, kind: str, value) -> None:
+        if not value or not isinstance(value, str):
+            return
+        try:
+            at = datetime.fromisoformat(value)
+            at = at.replace(tzinfo=ZoneInfo("Asia/Kolkata")) if at.tzinfo is None else at.astimezone(ZoneInfo("Asia/Kolkata"))
+        except ValueError:
+            return
+        if month_start <= at < month_end:
+            events.append({"project_id": folder.name, "hook": script.get("hook") or script.get("idea") or folder.name,
+                           "kind": kind, "at": at.isoformat(), "status": script.get("status") or post.get("state") or "unknown"})
+
+    for folder in _all_projects():
+        if _script_error(folder):
+            continue
+        script = _script(folder)
+        post = _read_json(folder, "post.json")
+        if not isinstance(post, dict):
+            continue
+        planned = post.get("planned_at")
+        overdue = False
+        try:
+            planned_dt = datetime.fromisoformat(planned) if isinstance(planned, str) else None
+            if planned_dt:
+                planned_dt = planned_dt.replace(tzinfo=ZoneInfo("Asia/Kolkata")) if planned_dt.tzinfo is None else planned_dt.astimezone(ZoneInfo("Asia/Kolkata"))
+                overdue = planned_dt + timedelta(minutes=int(settings["reminder_grace_minutes"])) < now and post.get("state") not in {"posted", "skipped"}
+        except (TypeError, ValueError, KeyError):
+            pass
+        add(folder, script, post, "overdue" if overdue else "planned", planned)
+        add(folder, script, post, "scheduled", post.get("instagram_scheduled_at"))
+        add(folder, script, post, "posted", post.get("posted_at"))
+    return sorted(events, key=lambda item: item["at"])
 
 
 @app.get("/api/analytics")

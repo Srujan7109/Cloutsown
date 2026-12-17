@@ -1,114 +1,51 @@
-import { useCallback, useEffect, useState } from 'react'
+﻿import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import './App.css'
 
-const tabs = ['Home', 'New reel', 'Schedule', 'Analytics', 'Suggestions']
+export const APP_NAME = 'Cloutsown'
+const WEEK_STARTS_MONDAY = true
 const filters = ['All', 'Needs approval', 'In progress', 'Ready to post', 'Scheduled', 'Posted']
 const label = (value) => (value || 'unknown').replaceAll('_', ' ')
+const zone = 'Asia/Kolkata'
+const dayKey = (value) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value))
+const dateInZone = () => { const parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date()); return new Date(+parts.find(x=>x.type==='year').value, +parts.find(x=>x.type==='month').value-1, +parts.find(x=>x.type==='day').value, 12) }
+const monthKey = (value) => `${value.getFullYear()}-${String(value.getMonth()+1).padStart(2,'0')}`
+const errorText = error => error.status === 502 || error.status === 503 || error.status === 504 || !error.status ? "Can't reach the Cloutsown backend. Start it from the backend folder: python -m uvicorn api.main:app --reload --port 8000" : `Request failed (${error.status}): ${error.message}`
 
 function App() {
-  const [tab, setTab] = useState('Home')
-  const [projects, setProjects] = useState([])
-  const [selected, setSelected] = useState(null)
-  const [detail, setDetail] = useState(null)
-  const [filter, setFilter] = useState('All')
-  const [health, setHealth] = useState(null)
-  const [job, setJob] = useState({ state: 'idle' })
-  const [analytics, setAnalytics] = useState(null)
-  const [suggestions, setSuggestions] = useState(null)
-  const [schedule, setSchedule] = useState([])
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [provider, setProvider] = useState('gemini')
-  const [form, setForm] = useState({ genre: '', idea: '', summary: '', provider: 'gemini' })
-  const [editing, setEditing] = useState(false)
-  const busy = job.state === 'running'
-
-  const refresh = useCallback(async () => {
-    const [list, checks, current] = await Promise.allSettled([api.projects(), api.health(), api.job()])
-    if (list.status === 'fulfilled') setProjects(list.value)
-    if (checks.status === 'fulfilled') setHealth(checks.value)
-    if (current.status === 'fulfilled') setJob(current.value)
-    const failed = [list, checks, current].find(result => result.status === 'rejected')
-    if (failed) setError(failed.reason.message)
-    else setError('')
-    if (selected) {
-      try { setDetail(await api.project(selected)) } catch (err) { setError(err.message) }
-    }
-  }, [selected])
-
-  useEffect(() => { refresh(); loadSchedule() }, [refresh])
-  useEffect(() => {
-    if (!busy) return undefined
-    const timer = window.setInterval(refresh, 2000)
-    return () => window.clearInterval(timer)
-  }, [busy, refresh])
-
-  async function openProject(id) {
-    setSelected(id); setLoading(true); setError('')
-    try { setDetail(await api.project(id)) } catch (err) { setError(err.message) }
-    finally { setLoading(false) }
-  }
-  async function perform(action, path, method = 'POST', body) {
-    setError('')
-    try { await api.action(action, path, method, body); await refresh(); await loadSchedule(); if (selected) await openProject(selected) }
-    catch (err) { setError(err.message) }
-  }
-  async function createReel(event) {
-    event.preventDefault(); setLoading(true); setError('')
-    try { await api.create(form); setTab('Home'); setForm({ genre: '', idea: '', summary: '', provider: form.provider }); await refresh() }
-    catch (err) { setError(err.message) } finally { setLoading(false) }
-  }
-  async function loadAnalytics() {
-    setLoading(true); setError(''); try { setAnalytics(await api.analytics()) } catch (err) { setError(err.message) } finally { setLoading(false) }
-  }
-  async function loadSuggestions() {
-    setLoading(true); setError(''); try { setSuggestions(await api.suggestions()) } catch (err) { setError(err.message) } finally { setLoading(false) }
-  }
-  async function loadSchedule() { try { setSchedule(await api.schedule()) } catch (err) { setError(err.message) } }
-  async function makeSuggestions() {
-    setLoading(true); setError(''); try { setSuggestions(await api.generateSuggestions(provider)) } catch (err) { setError(err.message) } finally { setLoading(false) }
-  }
-  function useIdea(item) { setForm({ genre: item.genre, idea: item.idea, summary: '', provider: form.provider }); setTab('New reel') }
-  function visible(item) {
-    if (item.status === 'invalid') return filter === 'All'
-    if (filter === 'Needs approval') return Boolean(item.needs_action)
-    if (filter === 'In progress') return !item.needs_action && !['video_approved', 'posted'].includes(item.status)
-    if (filter === 'Ready to post') return item.status === 'video_approved'
-    if (filter === 'Scheduled') return item.status === 'scheduled'
-    if (filter === 'Posted') return item.status === 'posted'
-    return true
-  }
-  async function saveScript(event, draft) {
-    event.preventDefault()
-    await perform(selected, 'script', 'PUT', draft)
-    setEditing(false)
-  }
-
-  return <main className="shell">
-    <header className="top"><div><span className="eyebrow">LOCAL CREATOR STUDIO</span><h1>Reelflow</h1></div><span className="local-pill">● Local workspace</span></header>
-    {health && (!health.ffmpeg || !health.ffprobe || !health.gemini_key || !health.groq_key) && <aside className="banner">Setup needed: {!health.ffmpeg && 'FFmpeg '}{!health.ffprobe && 'ffprobe '}{!health.gemini_key && 'Gemini key '}{!health.groq_key && 'Groq key'}is missing. Add the tools or keys you plan to use.</aside>}
-    {error && <div className="error" role="alert">{error}<button onClick={() => setError('')}>Dismiss</button></div>}
-    {job.state === 'failed' && <div className="error job-error" role="alert"><b>{label(job.failed_station)} failed</b><p>{job.error}</p></div>}
-    <nav>{tabs.map(item => <button className={tab === item ? 'active' : ''} key={item} onClick={() => { setTab(item); if (item === 'Analytics') loadAnalytics(); if (item === 'Suggestions') loadSuggestions(); if (item === 'Schedule' || item === 'Home') loadSchedule() }}>{item}</button>)}</nav>
-    {busy && <div className="jobstrip"><span className="spinner"/> {label(job.action)} · {label(job.step || 'working')} {job.project && `· ${job.project}`}</div>}
-    {tab === 'Home' && <>
-      <section className="section"><div className="section-title"><div><span className="eyebrow">NEXT UP</span><h2>Waiting for you</h2></div><span className="count">{projects.filter(p => p.needs_action).length}</span></div>
-        {projects.filter(p => p.needs_action || (p.planned_at && p.status !== 'posted')).length ? <div className="cards">{projects.filter(p => p.needs_action || (p.planned_at && p.status !== 'posted')).map(p => <ProjectCard key={p.id} item={p} onClick={() => openProject(p.id)}/>)}</div> : <p className="empty">No approvals waiting. Your next reel will show up here.</p>}
-        {schedule.filter(item => item.overdue).map(item => <article className="overdue" key={item.id}><b>{item.hook || item.id}</b><span>Planned time passed. Did you post it?</span><button onClick={() => perform(item.id,'post/mark','POST',{state:'posted'})}>Mark posted</button><button onClick={() => {const planned_at=window.prompt('New planned time in ISO 8601 with offset',item.planned_at);if(planned_at)perform(item.id,'post','PUT',{planned_at})}}>Reschedule</button></article>)}
-      </section>
-      <section className="section"><div className="section-title"><div><span className="eyebrow">YOUR WORK</span><h2>All projects</h2></div><button className="primary" onClick={() => setTab('New reel')}>＋ New reel</button></div>
-        <div className="chips">{filters.map(item => <button key={item} className={filter === item ? 'chosen' : ''} onClick={() => setFilter(item)}>{item}</button>)}</div>
-        {loading && <p className="empty">Loading projects…</p>}{!loading && projects.filter(visible).length ? <div className="cards">{projects.filter(visible).map(p => <ProjectCard key={p.id} item={p} onClick={() => openProject(p.id)}/>)}</div> : <p className="empty">No projects in this view yet.</p>}
-      </section>
-      {selected && <div className="overlay" onMouseDown={e => { if (e.target === e.currentTarget) { setSelected(null); setDetail(null) } }}><section className="panel"><button className="close" onClick={() => { setSelected(null); setDetail(null) }}>×</button>{loading && <p>Loading project…</p>}{detail && <ProjectPanel detail={detail} busy={busy} editing={editing} setEditing={setEditing} onEdit={saveScript} onAction={perform} job={job}/>}</section></div>}
-    </>}
-    {tab === 'New reel' && <section className="form-card"><span className="eyebrow">START WITH A STORY</span><h2>Make a new reel</h2><form onSubmit={createReel}><label>Genre<input required value={form.genre} onChange={e => setForm({...form, genre:e.target.value})} placeholder="Mystery"/></label><label>Idea<textarea required value={form.idea} onChange={e => setForm({...form, idea:e.target.value})} placeholder="A voice message arrives from tomorrow…"/></label><label>Summary <span className="muted">optional</span><textarea value={form.summary} onChange={e => setForm({...form, summary:e.target.value})}/></label><Provider value={form.provider} setValue={v => setForm({...form,provider:v})} models={health?.models}/><button className="primary" disabled={busy || loading}>Create script and run to approval</button></form></section>}
-    {tab === 'Schedule' && <section className="section"><span className="eyebrow">OWNER PLANS</span><h2>Schedule</h2>{schedule.length ? schedule.map(item=><article className="schedule-row" key={item.id} onClick={()=>openProject(item.id)}><span>{item.planned_at}</span><b>{item.hook || item.id}</b><span>{item.overdue?'Overdue':label(item.post_state)}</span></article>):<p className="empty">No planned posts yet.</p>}</section>}
-    {tab === 'Analytics' && <Analytics data={analytics} loading={loading}/>}
-    {tab === 'Suggestions' && <section className="section"><div className="section-title"><div><span className="eyebrow">FRESH STARTS</span><h2>Story suggestions</h2></div></div><div className="suggest-controls"><Provider value={provider} setValue={setProvider} models={health?.models}/><button className="primary" disabled={loading || busy} onClick={makeSuggestions}>{loading ? 'Generating…' : 'Generate 5 ideas'}</button></div>{suggestions?.ideas?.length ? <div className="suggestions">{suggestions.ideas.map((idea,i)=><article className="idea-card" key={`${idea.idea}-${i}`}><span className="eyebrow">{idea.genre}</span><p>{idea.idea}</p><button onClick={()=>useIdea(idea)}>Use this idea →</button></article>)}</div>:<p className="empty">{loading?'Loading suggestions…':'Generate five new ideas from your recent genres and hooks.'}</p>}</section>}
-  </main>
+  const [tab,setTab]=useState('Home'),[drawer,setDrawer]=useState(false),[projects,setProjects]=useState([]),[projectsLoading,setProjectsLoading]=useState(true),[selected,setSelected]=useState(null),[detail,setDetail]=useState(null),[filter,setFilter]=useState('All'),[health,setHealth]=useState(null),[job,setJob]=useState({state:'idle'}),[analytics,setAnalytics]=useState(null),[suggestions,setSuggestions]=useState(null),[schedule,setSchedule]=useState([]),[events,setEvents]=useState([]),[month,setMonth]=useState(dateInZone),[day,setDay]=useState(dayKey(new Date())),[error,setError]=useState(null),[analyticsError,setAnalyticsError]=useState(''),[scheduleError,setScheduleError]=useState(''),[calendarError,setCalendarError]=useState(''),[suggestError,setSuggestError]=useState(''),[ideaError,setIdeaError]=useState(''),[loading,setLoading]=useState(false),[suggestLoading,setSuggestLoading]=useState(false),[ideaLoading,setIdeaLoading]=useState(false),[provider,setProvider]=useState('gemini'),[form,setForm]=useState({genre:'',idea:'',summary:''}),[editing,setEditing]=useState(false)
+  const menu=useRef(null),first=useRef(null),ideaTitle=useRef(null),busy=job.state==='running'
+  const monthLabel=new Intl.DateTimeFormat('en-IN',{month:'long',year:'numeric',timeZone:zone}).format(month)
+  const refresh=useCallback(async()=>{setProjectsLoading(true);const [list,checks,current]=await Promise.allSettled([api.projects(),api.health(),api.job()]);if(list.status==='fulfilled')setProjects(list.value);if(checks.status==='fulfilled')setHealth(checks.value);if(current.status==='fulfilled')setJob(current.value);setProjectsLoading(false);const failed=[list,checks,current].find(x=>x.status==='rejected');setError(failed?failed.reason:null);if(selected)try{setDetail(await api.project(selected))}catch(e){setError(e)}},[selected])
+  const loadSchedule=useCallback(async()=>{try{setSchedule(await api.schedule());setScheduleError('')}catch(e){setScheduleError(e.message);setError(e)}},[])
+  const loadCalendar=useCallback(async()=>{try{setEvents(await api.calendar(monthKey(month)));setCalendarError('')}catch(e){setCalendarError(e.message);setError(e)}},[month])
+  useEffect(()=>{refresh();loadSchedule()},[refresh,loadSchedule]);useEffect(()=>{loadCalendar()},[loadCalendar]);useEffect(()=>{if(!busy)return;const timer=setInterval(refresh,2000);return()=>clearInterval(timer)},[busy,refresh]);useEffect(()=>{if(drawer)first.current?.focus()},[drawer]);useEffect(()=>{const key=e=>{if(e.key==='Escape'&&drawer){setDrawer(false);menu.current?.focus()}if(e.key==='Escape'&&selected){setSelected(null);setDetail(null)}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[drawer,selected])
+  useEffect(()=>{if(tab==='New reel')api.suggestions().then(setSuggestions).catch(e=>{setSuggestError(e.message);setError(e)})},[tab])
+  async function openProject(id){setSelected(id);setLoading(true);try{setDetail(await api.project(id))}catch(e){setError(e)}finally{setLoading(false)}}
+  async function perform(id,path,method='POST',body){setError(null);try{await api.action(id,path,method,body);await refresh();await loadSchedule();if(selected)await openProject(selected)}catch(e){setError(e)}}
+  async function create(event){event.preventDefault();setIdeaLoading(true);setIdeaError('');try{await api.create({...form,provider});setTab('Home');setForm({genre:'',idea:'',summary:''});await refresh()}catch(e){setIdeaError(e.message);setError(e)}finally{setIdeaLoading(false)}}
+  async function makeIdeas(){setSuggestLoading(true);setSuggestError('');try{setSuggestions(await api.generateSuggestions(provider))}catch(e){setSuggestError(e.message);setError(e)}finally{setSuggestLoading(false)}}
+  async function loadAnalytics(){setLoading(true);setAnalyticsError('');try{setAnalytics(await api.analytics())}catch(e){setAnalyticsError(e.message);setError(e)}finally{setLoading(false)}}
+  function navigate(item){setTab(item);setDrawer(false);menu.current?.focus();if(item==='Analytics')loadAnalytics();if(item==='Schedule')loadSchedule()}
+  function useIdea(item){setForm({genre:item.genre,idea:item.idea,summary:''});setTab('New reel');setTimeout(()=>ideaTitle.current?.focus(),0)}
+  function visible(p){if(p.status==='invalid')return filter==='All';if(filter==='Needs approval')return !!p.needs_action;if(filter==='In progress')return !p.needs_action&&!['video_approved','posted'].includes(p.status);if(filter==='Ready to post')return p.status==='video_approved';if(filter==='Scheduled')return p.status==='scheduled';if(filter==='Posted')return p.status==='posted';return true}
+  async function saveScript(e,draft){e.preventDefault();await perform(selected,'script','PUT',draft);setEditing(false)}
+  const byDay=events.reduce((out,item)=>{(out[dayKey(item.at)]||=[]).push(item);return out},{}), selectedEvents=byDay[day]||[]
+  const start=new Date(Date.UTC(month.getFullYear(),month.getMonth(),1,6,30)),offset=WEEK_STARTS_MONDAY?(start.getUTCDay()+6)%7:start.getUTCDay(),days=new Date(Date.UTC(month.getFullYear(),month.getMonth()+1,0,6,30)).getUTCDate(),cells=[...Array(offset).fill(null),...Array.from({length:days},(_,i)=>new Date(Date.UTC(month.getFullYear(),month.getMonth(),i+1,6,30)))]
+  const today=dayKey(new Date()),waiting=projects.filter(p=>p.needs_action||(p.planned_at&&p.status!=='posted')),recent=projects.filter(p=>p.status!=='invalid'&&p.status!=='posted').sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||'')).slice(0,5)
+  const open=(id)=>openProject(id), drawerItems=['Home','New reel','Schedule','Analytics']
+  return <div className="app-shell"><header className="topbar"><button ref={menu} className="icon-button" aria-label="Open navigation" aria-expanded={drawer} onClick={()=>setDrawer(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><b className="brand">{APP_NAME}</b><span className="topbar-spacer"/>{busy&&<span className="job-pill"><i className="spinner"/>Working: {label(job.step||'working')}</span>}{job.state==='failed'&&<button className="job-pill failed" onClick={()=>document.getElementById('job-error')?.scrollIntoView({behavior:'smooth',block:'center'})}>Failed: {label(job.failed_station)}</button>}<span className="local-pill">● Local workspace</span></header>
+  {drawer&&<div className="drawer-overlay" onMouseDown={e=>{if(e.target===e.currentTarget){setDrawer(false);menu.current?.focus()}}}><aside className="drawer" aria-label="Main navigation"><div className="drawer-heading">{APP_NAME}<button className="icon-button" aria-label="Close navigation" onClick={()=>{setDrawer(false);menu.current?.focus()}}>×</button></div><nav>{drawerItems.map((name,i)=><button ref={!i?first:null} key={name} className={tab===name?'active':''} onClick={()=>navigate(name)}><Icon name={name}/>{name}</button>)}</nav><div className="health-summary"><b>Workspace health</b>{health?<><span>{health.ffmpeg?'✓':'○'} FFmpeg · {health.ffprobe?'✓':'○'} ffprobe</span><span>{health.gemini_key?'✓':'○'} Gemini · {health.groq_key?'✓':'○'} Groq</span></>:<span>Checking tools…</span>}</div></aside></div>}
+  <main className="shell">{error&&<div className="error" role="alert"><span>{errorText(error)}</span><div>{(!error.status||[502,503,504].includes(error.status))&&<button onClick={refresh}>Retry</button>}<button onClick={()=>setError(null)}>Dismiss</button></div></div>}{job.state==='failed'&&<div id="job-error" className="error" role="alert"><b>{label(job.failed_station)} failed: {job.error}</b></div>}
+  {health&&(!health.ffmpeg||!health.ffprobe||!health.gemini_key||!health.groq_key)&&<aside className="setup-banner">Setup needed: {!health.ffmpeg&&'FFmpeg '}{!health.ffprobe&&'ffprobe '}{!health.gemini_key&&'Gemini key '}{!health.groq_key&&'Groq key'} is missing.</aside>}
+  {tab==='Home'&&<><div className="page-title"><span className="eyebrow">LOCAL CREATOR STUDIO</span><h1>Home</h1></div><div className="home-grid"><section className="card"><div className="section-title"><div><span className="eyebrow">YOUR WORK</span><h2>All projects</h2></div><button className="primary" onClick={()=>navigate('New reel')}>＋ New reel</button></div><div className="chips">{filters.map(x=><button key={x} className={filter===x?'chosen':''} aria-pressed={filter===x} onClick={()=>setFilter(x)}>{x}</button>)}</div>{projectsLoading&&<p className="empty">Loading projects…</p>}{!projectsLoading&&projects.filter(visible).length?<div className="cards">{projects.filter(visible).map(p=><ProjectCard key={p.id} item={p} onClick={()=>open(p.id)}/>)}</div>:!projectsLoading&&<p className="empty">No projects in this view yet.</p>}</section><aside className="side-column"><section className="card calendar-card"><div className="section-title"><h2>Calendar</h2></div><div className="calendar-heading"><button aria-label="Previous month" onClick={()=>setMonth(new Date(month.getFullYear(),month.getMonth()-1,1))}>‹</button><b>{monthLabel}</b><button aria-label="Next month" onClick={()=>setMonth(new Date(month.getFullYear(),month.getMonth()+1,1))}>›</button><button onClick={()=>{setMonth(dateInZone());setDay(today)}}>Today</button></div>{calendarError&&!error&&<p className="inline-error">{calendarError}</p>}<div className="calendar-grid">{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=><span className="weekday" key={x}>{x}</span>)}{cells.map((d,i)=>d?<button key={i} className={`day-cell ${day===dayKey(d)?'selected':''} ${today===dayKey(d)?'today':''}`} aria-label={`${d.getDate()} ${monthLabel.split(' ')[0]}, ${(byDay[dayKey(d)]||[]).length} items`} aria-pressed={day===dayKey(d)} onClick={()=>setDay(dayKey(d))}><span>{d.getDate()}</span><span className="markers">{(byDay[dayKey(d)]||[]).slice(0,3).map((x,j)=><i key={j} className={`marker marker-${x.kind}`}/>)}{(byDay[dayKey(d)]||[]).length>3&&<small>+{byDay[dayKey(d)].length-3}</small>}</span></button>:<i className="day-blank" key={i}/> )}</div><div className="legend"><span><i className="marker marker-planned"/>Planned</span><span><i className="marker marker-scheduled"/>Instagram</span><span><i className="marker marker-posted"/>Posted</span><span><i className="marker marker-overdue"/>Overdue</span></div><h3 className="agenda-date">{day}</h3>{!events.length?<p className="empty">Nothing planned this month.</p>:selectedEvents.length?selectedEvents.map((x,i)=><button key={i} className="agenda-item" onClick={()=>open(x.project_id)}><span>{x.hook}<small>{label(x.kind)} · {new Intl.DateTimeFormat('en-IN',{timeZone:zone,hour:'numeric',minute:'2-digit'}).format(new Date(x.at))}</small></span><span className={`badge status-${x.status}`}>{label(x.status)}</span></button>):<p className="empty">Nothing planned for this day.</p>}</section><section className="card"><div className="section-title"><h2>Waiting for you</h2><span className="count">{waiting.length}</span></div>{waiting.map(p=><ProjectCard key={p.id} item={p} onClick={()=>open(p.id)}/>)}{!waiting.length&&<p className="empty">No approvals waiting.</p>}{schedule.filter(x=>x.overdue).map(x=><article className="overdue" key={x.id}><b>{x.hook||x.id}</b><span>Planned time passed.</span><button disabled={busy} onClick={()=>perform(x.id,'post/mark','POST',{state:'posted'})}>Mark posted</button><button disabled={busy} onClick={()=>{const planned_at=window.prompt('New planned time in ISO 8601 with offset',x.planned_at);if(planned_at)perform(x.id,'post','PUT',{planned_at})}}>Reschedule</button></article>)}</section></aside></div>{selected&&<ProjectOverlay detail={detail} loading={loading} onClose={()=>{setSelected(null);setDetail(null)}} busy={busy} editing={editing} setEditing={setEditing} onEdit={saveScript} onAction={perform} job={job}/>}</>}
+  {tab==='New reel'&&<><div className="page-title"><span className="eyebrow">CREATE AND ORGANISE</span><h1>New reel</h1></div><div className="new-grid"><section className="card workflow-card"><span className="eyebrow">START WITH A STORY</span><h2 ref={ideaTitle} tabIndex="-1">Idea</h2><p className="muted">Turn your idea into a script and run it to approval.</p>{ideaError&&!error&&<p className="inline-error" role="alert">{ideaError}</p>}<form onSubmit={create}><label>Genre<input required value={form.genre} onChange={e=>setForm({...form,genre:e.target.value})}/></label><label>Idea<textarea required value={form.idea} onChange={e=>setForm({...form,idea:e.target.value})}/></label><label>Summary <span className="muted">optional</span><textarea value={form.summary} onChange={e=>setForm({...form,summary:e.target.value})}/></label><p className="muted">{provider} · {health?.models?.[provider]||'model unavailable'}</p><button className="primary" disabled={busy||ideaLoading}>{ideaLoading?'Creating…':'Create script and run to approval'}</button></form></section><section className="card workflow-card"><h2>Suggestions</h2><p className="muted">Fresh story ideas based on recent genres and hooks.</p>{suggestError&&!error&&<p className="inline-error">{suggestError}</p>}<button className="primary" disabled={busy||suggestLoading} onClick={makeIdeas}>{suggestLoading?'Generating…':'Generate 5 ideas'}</button>{suggestions?.generated_at&&<p className="muted">Generated {suggestions.generated_at}</p>}{suggestions?.ideas?.map((x,i)=><article className="idea-card" key={i}><b>{x.genre}</b><p>{x.idea}</p><button disabled={busy} onClick={()=>useIdea(x)}>Use this idea</button></article>)}</section><section className="card workflow-card"><h2>Writing engine</h2><p className="card-description">Choose the model for ideas and suggestions.</p><Provider value={provider} setValue={setProvider} models={health?.models}/></section><section className="card workflow-card"><h2>Ready check</h2><p className="card-description">Tools and media found in this workspace.</p>{health?<div className="ready-list"><span>{health.ffmpeg?'✓':'○'} FFmpeg</span><span>{health.ffprobe?'✓':'○'} ffprobe</span><span>{health.gemini_key?'✓':'○'} Gemini key</span><span>{health.groq_key?'✓':'○'} Groq key</span><span>Gameplay clips: {health.gameplay_clips??0}</span><span>Music tracks: {health.music_tracks??0} {!health.music_tracks&&'(optional)'}</span></div>:<p>Checking tools…</p>}</section><section className="card workflow-card"><h2>In progress</h2><p className="card-description">Your five most recent projects that are not posted.</p>{projectsLoading?<p className="empty">Loading projects…</p>:recent.map(p=><div className="progress-row" key={p.id}><span>{p.hook||p.idea||p.id}</span><span className={`badge status-${p.status}`}>{label(p.status)}</span><button onClick={()=>open(p.id)}>Open</button></div>)}{!projectsLoading&&!recent.length&&<p className="empty">Nothing in progress.</p>}</section><section className="card workflow-card disabled-card" aria-disabled="true"><h2>Your own video <small>Coming soon</small></h2><p>Edit your own footage for the tech account. Planned for a later step.</p></section></div>{selected&&<ProjectOverlay detail={detail} loading={loading} onClose={()=>{setSelected(null);setDetail(null)}} busy={busy} editing={editing} setEditing={setEditing} onEdit={saveScript} onAction={perform} job={job}/>}</>}
+  {tab==='Schedule'&&<><div className="page-title"><h1>Schedule</h1></div><section className="card">{scheduleError&&!error&&<p>{scheduleError}</p>}{schedule.length?schedule.map(x=><button className="schedule-row" key={x.id} onClick={()=>open(x.id)}><span>{x.planned_at}</span><b>{x.hook||x.id}</b><span>{x.overdue?'Overdue':label(x.post_state)}</span></button>):<p className="empty">No planned posts yet.</p>}</section>{selected&&<ProjectOverlay detail={detail} loading={loading} onClose={()=>{setSelected(null);setDetail(null)}} busy={busy} editing={editing} setEditing={setEditing} onEdit={saveScript} onAction={perform} job={job}/>}</>}
+  {tab==='Analytics'&&<><div className="page-title"><h1>Analytics</h1></div>{analyticsError&&!error&&<p className="inline-error">{analyticsError}</p>}<Analytics data={analytics} loading={loading}/></>}</main></div>
 }
+
+function Icon({name}) { const paths={Home:<><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-7h6v7"/></>,'New reel':<><circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/></>,Schedule:<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></>,Analytics:<><path d="M4 19V5M4 19h17M7 15l4-5 3 2 5-7"/></>};return <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg> }
+function ProjectOverlay(props){return <div className="overlay" onMouseDown={e=>{if(e.target===e.currentTarget)props.onClose()}}><section className="panel" role="dialog" aria-modal="true" aria-label="Project details"><button className="close" aria-label="Close project" onClick={props.onClose}>×</button>{props.loading&&<p>Loading project…</p>}{props.detail&&<ProjectPanel detail={props.detail} busy={props.busy} editing={props.editing} setEditing={props.setEditing} onEdit={props.onEdit} onAction={props.onAction} job={props.job}/>}</section></div>}
 
 function Provider({value,setValue,models}) { return <label>Writing provider<select value={value} onChange={e=>setValue(e.target.value)}><option value="gemini">Gemini</option><option value="groq">Groq</option></select><span className="muted">Configured model: {models?.[value] || 'unavailable'}</span></label> }
 function ProjectCard({item,onClick}) { const content=<><span className={`badge ${item.needs_action?'wait':''}`}>{label(item.status)}</span>{item.status==='invalid'?<><strong>{item.id}</strong><span className="muted">{item.reason}</span></>:<><span className="project-genre">{item.genre || 'Story'}</span><strong>{item.hook || item.idea || item.id}</strong><span className="muted">{item.created_at?.slice(0,10)}{item.video_duration_sec ? ` · ${item.video_duration_sec}s` : ''}</span></>}</>; return item.status==='invalid'?<article className="project-card invalid-card" aria-disabled="true">{content}</article>:<button className="project-card" onClick={onClick}>{content}</button> }
