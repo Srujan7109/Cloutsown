@@ -30,7 +30,26 @@
   --shadow: #233d2d0a;
   --scrim: #18211f99;
   --shadow-strong: #18211f30;
+
+  --space-1: .25rem;
+  --space-2: .5rem;
+  --space-3: .75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --shell-gutter: clamp(1rem, 3vw, 2.5rem);
+  --content-max: 90rem;
+  --phone-max: 29.9375rem;
+  --large-phone-max: 47.9375rem;
+  --tablet-max: 63.9375rem;
+  --laptop-max: 89.9375rem;
+  --desktop-max: 119.9375rem;
+
   font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 100%;
   color: var(--ink);
   background: var(--canvas);
   font-synthesis: none;
@@ -38,10 +57,25 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-weight: 400;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
-* { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; min-height: 100vh; }
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+html { min-width: 20rem; }
+body { margin: 0; min-height: 100dvh; min-width: 20rem; overflow-x: clip; font-size: 1rem; }
 button, input, textarea, select { font: inherit; }
-button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-#root { min-height: 100vh; }
+button { min-height: 2.75rem; }
+img, video, svg { max-width: 100%; }
+img, video { height: auto; }
+:where(p, h1, h2, h3, h4, label, strong, b, span, a, button, td, th) { overflow-wrap: anywhere; }
+:where(p) { max-inline-size: 75ch; }
+:focus-visible { outline: .1875rem solid var(--focus); outline-offset: .125rem; }
+#root { min-height: 100dvh; }
 h1, h2, h3, h4 { line-height: 1.2; }

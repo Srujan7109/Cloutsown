@@ -7,3 +7,5 @@
 - Step 7: Added the local owner-controlled post kit, manual results tracking, schedule, and analytics.
 
 - Refreshed the Cloutsown dashboard shell, calendar, and New reel workspace.
+
+- Improved responsive layouts for phones, tablets, zoom, and wide screens.
