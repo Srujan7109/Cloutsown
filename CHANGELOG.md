@@ -10,3 +10,4 @@
 
 - Improved responsive layouts for phones, tablets, zoom, and wide screens.
 - Added a public Cloutsown landing page and URL-based workspace navigation.
+- Hardened workspace routing for backend outages with request timeouts, recovery retries, route-level error handling, and per-page lazy loading.

@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { api } from '../api'
+import { Component, useCallback, useEffect, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { api, isBackendUnavailable } from '../api'
 import { APP_NAME } from '../siteConfig'
 import { APP_BASE, projectPath, ROUTES } from '../routes'
 import { AppContext } from './AppContext'
+import '../App.css'
 
 const navigation = [
   { label: 'Home', to: ROUTES.home, end: true, icon: 'home' },
@@ -26,11 +27,23 @@ function Icon({ name }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{shapes[name]}</svg>
 }
 
+class PageErrorBoundary extends Component {
+  state = { failed: false }
+
+  static getDerivedStateFromError() { return { failed: true } }
+
+  render() {
+    if (!this.state.failed) return this.props.children
+    return <section className="page-crash" role="alert"><h1>Something went wrong on this page</h1><p>You can go back to Home or reload this page.</p><div><Link className="primary button-link" to={ROUTES.home}>Go to Home</Link><button onClick={() => window.location.reload()}>Reload page</button></div></section>
+  }
+}
+
 export function AppLayout() {
   const [drawer, setDrawer] = useState(false)
   const [projects, setProjects] = useState([])
   const [projectsLoading, setProjectsLoading] = useState(true)
   const [health, setHealth] = useState(null)
+  const [healthLoading, setHealthLoading] = useState(true)
   const [job, setJob] = useState({ state: 'idle' })
   const [schedule, setSchedule] = useState([])
   const [filter, setFilter] = useState('All')
@@ -39,6 +52,9 @@ export function AppLayout() {
   const [analytics, setAnalytics] = useState(null)
   const [suggestions, setSuggestions] = useState(null)
   const [error, setError] = useState(null)
+  const [offline, setOffline] = useState(false)
+  const [retryAttempt, setRetryAttempt] = useState(0)
+  const [retryToken, setRetryToken] = useState(0)
   const [scheduleError, setScheduleError] = useState('')
   const [analyticsError, setAnalyticsError] = useState('')
   const [suggestionsError, setSuggestionsError] = useState('')
@@ -52,25 +68,79 @@ export function AppLayout() {
   const [editing, setEditing] = useState(false)
   const menuButton = useRef(null)
   const firstDrawerItem = useRef(null)
+  const offlineRef = useRef(false)
+  const retryDelay = useRef(2000)
+  const refreshInFlight = useRef(null)
   const location = useLocation()
   const navigate = useNavigate()
   const busy = job.state === 'running'
 
-  const refresh = useCallback(async () => {
-    setProjectsLoading(true)
-    const [list, checks, current] = await Promise.allSettled([api.projects(), api.health(), api.job()])
-    if (list.status === 'fulfilled') setProjects(list.value)
-    if (checks.status === 'fulfilled') setHealth(checks.value)
-    if (current.status === 'fulfilled') setJob(current.value)
-    setProjectsLoading(false)
-    const failed = [list, checks, current].find(result => result.status === 'rejected')
-    setError(failed?.reason || null)
+  const refresh = useCallback(() => {
+    if (refreshInFlight.current) return refreshInFlight.current
+    const operation = (async () => {
+      const settle = (promise, onSuccess, onSettled) => promise.then(value => {
+        onSuccess(value)
+        onSettled()
+        return { status: 'fulfilled', value }
+      }, reason => {
+        onSettled()
+        return { status: 'rejected', reason }
+      })
+      const [list, checks, current] = await Promise.all([
+        settle(api.projects(), setProjects, () => setProjectsLoading(false)),
+        settle(api.health(), setHealth, () => setHealthLoading(false)),
+        settle(api.job(), setJob, () => {}),
+      ])
+      const failures = [list, checks, current].filter(result => result.status === 'rejected')
+      if (failures.length) {
+        const unavailableFailure = failures.find(result => isBackendUnavailable(result.reason))
+        const failed = unavailableFailure || failures[0]
+        setError(failed.reason)
+        const unavailable = Boolean(unavailableFailure)
+        offlineRef.current = unavailable
+        setOffline(unavailable)
+        if (unavailable) setRetryAttempt(attempt => attempt + 1)
+      } else {
+        setError(null)
+        offlineRef.current = false
+        setOffline(false)
+        retryDelay.current = 2000
+      }
+    })()
+    refreshInFlight.current = operation
+    return operation.finally(() => { if (refreshInFlight.current === operation) refreshInFlight.current = null })
+  }, [])
+
+  const reportError = useCallback(requestError => {
+    setError(requestError)
+    const unavailable = isBackendUnavailable(requestError)
+    if (unavailable) {
+      offlineRef.current = true
+      setOffline(true)
+      setRetryAttempt(attempt => attempt + 1)
+    }
+  }, [])
+
+  const retryNow = useCallback(() => {
+    retryDelay.current = 2000
+    setRetryAttempt(attempt => attempt + 1)
+    setRetryToken(token => token + 1)
+    refresh()
+  }, [refresh])
+
+  const dismissError = useCallback(() => {
+    setError(null)
+    setIdeaError('')
+    setSuggestionsError('')
+    setScheduleError('')
+    setAnalyticsError('')
+    setProjectError(null)
   }, [])
 
   const loadSchedule = useCallback(async () => {
     try { setSchedule(await api.schedule()); setScheduleError('') }
-    catch (requestError) { setScheduleError(requestError.message); setError(requestError) }
-  }, [])
+    catch (requestError) { setScheduleError(requestError.message); reportError(requestError) }
+  }, [reportError])
 
   const loadProject = useCallback(async id => {
     setProjectLoading(true)
@@ -82,19 +152,34 @@ export function AppLayout() {
     } catch (requestError) {
       setProjectDetail(null)
       setProjectError(requestError)
-      if (requestError.status !== 404) setError(requestError)
+      if (requestError.status !== 404) reportError(requestError)
       return null
     } finally {
       setProjectLoading(false)
     }
-  }, [])
+  }, [reportError])
 
   useEffect(() => { refresh() }, [refresh])
   useEffect(() => {
-    if (!busy) return undefined
-    const timer = window.setInterval(refresh, 2000)
-    return () => window.clearInterval(timer)
-  }, [busy, refresh])
+    if (!busy || offline) return undefined
+    let stopped = false
+    let timer
+    const poll = async () => {
+      await refresh()
+      if (!stopped && !offlineRef.current) timer = window.setTimeout(poll, 2000)
+    }
+    timer = window.setTimeout(poll, 2000)
+    return () => { stopped = true; window.clearTimeout(timer) }
+  }, [busy, offline, refresh])
+  useEffect(() => {
+    if (!offline) return undefined
+    const delay = retryDelay.current
+    const timer = window.setTimeout(() => {
+      retryDelay.current = Math.min(delay * 2, 30000)
+      refresh()
+    }, delay)
+    return () => window.clearTimeout(timer)
+  }, [offline, retryAttempt, refresh])
   useEffect(() => {
     if (!drawer) return undefined
     const previous = document.body.style.overflow
@@ -138,7 +223,7 @@ export function AppLayout() {
       await loadSchedule()
       if (projectDetail?.id === id) await loadProject(id)
     } catch (requestError) {
-      setError(requestError)
+      reportError(requestError)
     }
   }
 
@@ -153,7 +238,7 @@ export function AppLayout() {
       navigate(ROUTES.home)
     } catch (requestError) {
       setIdeaError(requestError.message)
-      setError(requestError)
+      reportError(requestError)
     } finally {
       setIdeaLoading(false)
     }
@@ -163,23 +248,23 @@ export function AppLayout() {
     setSuggestionLoading(true)
     setSuggestionsError('')
     try { setSuggestions(await api.generateSuggestions(provider)) }
-    catch (requestError) { setSuggestionsError(requestError.message); setError(requestError) }
+    catch (requestError) { setSuggestionsError(requestError.message); reportError(requestError) }
     finally { setSuggestionLoading(false) }
   }
 
-  async function loadSavedSuggestions() {
+  const loadSavedSuggestions = useCallback(async () => {
     setSuggestionsError('')
     try { setSuggestions(await api.suggestions()) }
-    catch (requestError) { setSuggestionsError(requestError.message); setError(requestError) }
-  }
+    catch (requestError) { setSuggestionsError(requestError.message); reportError(requestError) }
+  }, [reportError])
 
-  async function loadAnalytics() {
+  const loadAnalytics = useCallback(async () => {
     setLoading(true)
     setAnalyticsError('')
     try { setAnalytics(await api.analytics()) }
-    catch (requestError) { setAnalyticsError(requestError.message); setError(requestError) }
+    catch (requestError) { setAnalyticsError(requestError.message); reportError(requestError) }
     finally { setLoading(false) }
-  }
+  }, [reportError])
 
   async function saveScript(event, draft) {
     event.preventDefault()
@@ -188,9 +273,9 @@ export function AppLayout() {
   }
 
   const context = {
-    analytics, analyticsError, busy, createReel, drawer, error, filter, form, health, ideaError, ideaLoading,
+    analytics, analyticsError, busy, createReel, dismissError, drawer, error, filter, form, health, healthLoading, ideaError, ideaLoading,
     job, loadAnalytics, loadProject, loadSavedSuggestions, loadSchedule, loading, makeSuggestions, openProject,
-    perform, projectDetail, projectError, projectLoading, projects, projectsLoading, provider, refresh, saveScript,
+    offline, perform, projectDetail, projectError, projectLoading, projects, projectsLoading, provider, refresh, reportError, retryNow, retryToken, saveScript,
     schedule, scheduleError, setAnalyticsError, setDrawer, setError, setFilter, setForm, setProjectDetail,
     setProvider, setSuggestions, setSuggestionsError, suggestions, suggestionsError, suggestionLoading, visible,
     editing, setEditing,
@@ -225,20 +310,19 @@ export function AppLayout() {
           <div className="health-summary"><b>Workspace health</b>{health ? <>
             <span>{health.ffmpeg ? 'âœ“' : 'â—‹'} FFmpeg Â· {health.ffprobe ? 'âœ“' : 'â—‹'} ffprobe</span>
             <span>{health.gemini_key ? 'âœ“' : 'â—‹'} Gemini Â· {health.groq_key ? 'âœ“' : 'â—‹'} Groq</span>
-          </> : <span>Checking toolsâ€¦</span>}</div>
+          </> : <span>{healthLoading ? 'Checking tools…' : 'Checks unavailable'}</span>}</div>
         </aside>
       </div>}
       <main className="shell">
-        {error && <div className="error" role="alert"><span>{requestMessage(error)}</span><div>
-          {(!error.status || [502, 503, 504].includes(error.status)) && <button onClick={refresh}>Retry</button>}
-          <button onClick={() => setError(null)}>Dismiss</button>
+        {error && <div className="error" role="alert"><span>{offline ? "Can't reach the Cloutsown backend. Start it from the backend folder: python -m uvicorn api.main:app --reload --port 8000" : requestMessage(error)}</span><div>
+          {(offline || !error.status || [502, 503, 504].includes(error.status)) && <button onClick={retryNow}>Retry</button>}
+          <button onClick={dismissError}>Dismiss</button>
         </div></div>}
         {job.state === 'failed' && <div id="job-error" className="error" role="alert"><b>{label(job.failed_station)} failed: {job.error}</b></div>}
         {health && (!health.ffmpeg || !health.ffprobe || !health.gemini_key || !health.groq_key) && <aside className="setup-banner">
           Setup needed: {!health.ffmpeg && 'FFmpeg '}{!health.ffprobe && 'ffprobe '}{!health.gemini_key && 'Gemini key '}{!health.groq_key && 'Groq key'} is missing.
         </aside>}
-        {isProjectRoute && projectError && projectError.status !== 404 && <p className="inline-error" role="alert">{projectError.message}</p>}
-        <Outlet context={context}/>
+        <PageErrorBoundary key={location.pathname}><Suspense fallback={<div className="route-skeleton" aria-busy="true" aria-label="Loading page"><span/><span/><span/></div>}><Outlet context={context}/></Suspense></PageErrorBoundary>
       </main>
     </div>
   </AppContext.Provider>

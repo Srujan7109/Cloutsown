@@ -23,12 +23,15 @@ export const ROUTES = Object.freeze({
 })
 export const projectPath = id => `${APP_BASE}/project/${encodeURIComponent(id)}`
 
-const AppLayout = lazy(() => import('./app/AppLayout').then(module => ({ default: module.AppLayout })))
-const HomePage = lazy(() => import('./app/AppPages').then(module => ({ default: module.HomePage })))
-const NewReelPage = lazy(() => import('./app/AppPages').then(module => ({ default: module.NewReelPage })))
-const ProjectPage = lazy(() => import('./app/AppPages').then(module => ({ default: module.ProjectPage })))
-const SchedulePage = lazy(() => import('./app/AppPages').then(module => ({ default: module.SchedulePage })))
-const AnalyticsPage = lazy(() => import('./app/AppPages').then(module => ({ default: module.AnalyticsPage })))
+const loadHomePage = () => import('./app/HomePage.jsx')
+const loadAppLayout = () => import('./app/AppLayout.jsx')
+export const prefetchHomePage = () => Promise.all([loadAppLayout(), loadHomePage()])
+const AppLayout = lazy(() => loadAppLayout().then(module => ({ default: module.AppLayout })))
+const HomePage = lazy(() => loadHomePage().then(module => ({ default: module.HomePage })))
+const NewReelPage = lazy(() => import('./app/NewReelPage.jsx').then(module => ({ default: module.NewReelPage })))
+const ProjectPage = lazy(() => import('./app/ProjectPage.jsx').then(module => ({ default: module.ProjectPage })))
+const SchedulePage = lazy(() => import('./app/SchedulePage.jsx').then(module => ({ default: module.SchedulePage })))
+const AnalyticsPage = lazy(() => import('./app/AnalyticsPage.jsx').then(module => ({ default: module.AnalyticsPage })))
 
 function LandingRoute() { return <Landing/> }
 

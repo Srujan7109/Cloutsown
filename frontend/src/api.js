@@ -1,14 +1,41 @@
-async function request(path, options) {
-  const response = await fetch(path, options)
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok) {
-    const detail = data.detail
-    const message = detail?.error || (typeof detail === 'string' ? detail : detail ? JSON.stringify(detail) : data.error || `Request failed (${response.status})`)
-    const error = new Error(message)
-    error.status = response.status
+const DEFAULT_TIMEOUT_MS = 8000
+
+export function isBackendUnavailable(error) {
+  if (!error) return false
+  if (error.name === 'AbortError' || error.name === 'TimeoutError' || error.code === 'ETIMEDOUT') return true
+  if ([502, 503, 504].includes(error.status) || !error.status) return true
+  return /ECONNREFUSED|failed to proxy|proxy error|network error|fetch failed/i.test(error.message || '')
+}
+
+async function request(path, options = {}) {
+  const { timeoutMs = DEFAULT_TIMEOUT_MS, signal: callerSignal, ...fetchOptions } = options
+  const controller = new AbortController()
+  const abortFromCaller = () => controller.abort(callerSignal.reason)
+  if (callerSignal?.aborted) abortFromCaller()
+  else callerSignal?.addEventListener('abort', abortFromCaller, { once: true })
+  const timer = window.setTimeout(() => controller.abort(new DOMException('Request timed out', 'TimeoutError')), timeoutMs)
+  try {
+    const response = await fetch(path, { ...fetchOptions, signal: controller.signal })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) {
+      const detail = data.detail
+      const message = detail?.error || (typeof detail === 'string' ? detail : detail ? JSON.stringify(detail) : data.error || `Request failed (${response.status})`)
+      const error = new Error(message)
+      error.status = response.status
+      throw error
+    }
+    return data
+  } catch (error) {
+    if (controller.signal.aborted && !callerSignal?.aborted) {
+      const timeoutError = new Error(`Request timed out after ${timeoutMs / 1000} seconds`)
+      timeoutError.name = 'TimeoutError'
+      throw timeoutError
+    }
     throw error
+  } finally {
+    window.clearTimeout(timer)
+    callerSignal?.removeEventListener('abort', abortFromCaller)
   }
-  return data
 }
 
 export const api = {

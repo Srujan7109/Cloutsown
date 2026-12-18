@@ -21,6 +21,15 @@ Use this checklist in a browser after installing the declared frontend dependenc
 - Open navigation with the keyboard; check initial focus, overlay click, Escape, item selection, and restored focus.
 - Check visible focus, document titles, and heading focus after navigation.
 
+## Backend offline and recovery
+
+- Stop the backend and open `/app`. Confirm the shell and page appear without waiting for a request, then show one connection banner with Retry.
+- Visit New reel, Schedule, and Analytics while the backend is off. Confirm each page shows its empty state and no indefinite loading indicator.
+- Wait through the 2, 4, and 8 second retry intervals; confirm requests do not stack and the banner stays singular.
+- Start the backend and wait for automatic recovery. Confirm the banner clears and the current page's data reloads without refreshing the browser.
+- Press Retry while offline, then again after starting the backend. Confirm it attempts immediately and navigation remains usable.
+- Stop the backend during a running job. Confirm job polling pauses while offline, resumes when the backend returns, and never creates overlapping requests.
+
 ## Screen sizes and access
 
 - Review widths at 375 px, 768 px, 1024 px, and a wide desktop viewport.

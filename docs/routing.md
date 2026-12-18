@@ -44,3 +44,7 @@ The route effect updates the document title, scroll position, and heading focus 
 `/app/studio/:id/edit` is reserved in the route plan for a future editing surface; it is not an active route.
 
 Static hosts must send unknown paths to `index.html`. The frontend includes a Netlify `_redirects` file and a Vercel rewrite for this purpose. The Vite development server handles SPA routes locally.
+
+## What each page shows when the backend is off
+
+The app shell and route content render without waiting for the API. A single page banner gives the local backend start command and a Retry button. Home shows an empty project list and calendar; New reel shows empty suggestions and says workspace checks are unavailable; Schedule shows an empty schedule; Analytics shows its empty-data message; Project detail shows that details will appear after reconnecting. Navigation remains available. Requests time out after eight seconds, then a single recovery check retries after 2, 4, 8, 16, and up to 30 seconds. Successful recovery reloads the current page data.
