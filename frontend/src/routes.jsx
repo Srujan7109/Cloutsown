@@ -1,37 +1,19 @@
 import { Component, lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { APP_NAME } from './siteConfig'
+import { APP_BASE, ROUTES, ROUTE_SEGMENTS } from './routeConfig'
+import { AppLayout } from './app/AppLayout'
 import { Landing, LandingLayout } from './landing/Landing'
 
-export const APP_BASE = '/app'
-export const ROUTE_SEGMENTS = Object.freeze({
-  newReel: 'new',
-  project: 'project/:id',
-  schedule: 'schedule',
-  analytics: 'analytics',
-})
-export const ROUTES = Object.freeze({
-  landing: '/',
-  home: APP_BASE,
-  newReel: `${APP_BASE}/${ROUTE_SEGMENTS.newReel}`,
-  project: `${APP_BASE}/${ROUTE_SEGMENTS.project}`,
-  schedule: `${APP_BASE}/${ROUTE_SEGMENTS.schedule}`,
-  analytics: `${APP_BASE}/${ROUTE_SEGMENTS.analytics}`,
-  dashboard: '/dashboard',
-  appNotFound: `${APP_BASE}/*`,
-  notFound: '*',
-})
-export const projectPath = id => `${APP_BASE}/project/${encodeURIComponent(id)}`
+export { APP_BASE, ROUTES, ROUTE_SEGMENTS, projectPath } from './routeConfig'
 
 const loadHomePage = () => import('./app/HomePage.jsx')
-const loadAppLayout = () => import('./app/AppLayout.jsx')
-export const prefetchHomePage = () => Promise.all([loadAppLayout(), loadHomePage()]).catch(() => {})
+export const prefetchHomePage = () => loadHomePage().catch(() => {})
 function loadRoute(importer, name) {
   let timer
   const timeout = new Promise((_, reject) => { timer = window.setTimeout(() => reject(new Error(`The ${name} page took too long to load.`)), 15000) })
   return Promise.race([importer(), timeout]).then(module => ({ default: module[name] })).finally(() => window.clearTimeout(timer))
 }
-const AppLayout = lazy(() => loadRoute(loadAppLayout, 'AppLayout'))
 const HomePage = lazy(() => loadRoute(loadHomePage, 'HomePage'))
 const NewReelPage = lazy(() => loadRoute(() => import('./app/NewReelPage.jsx'), 'NewReelPage'))
 const ProjectPage = lazy(() => loadRoute(() => import('./app/ProjectPage.jsx'), 'ProjectPage'))

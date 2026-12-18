@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { ProjectCard } from './ProjectCard'
-import { ROUTES } from '../routes'
+import { ROUTES } from '../routeConfig'
 import { useAppContext } from './AppContext'
 
 const filters = ['All', 'Needs approval', 'In progress', 'Ready to post', 'Scheduled', 'Posted']

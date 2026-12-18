@@ -2,7 +2,7 @@ import { Component, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api, isBackendUnavailable } from '../api'
 import { APP_NAME } from '../siteConfig'
-import { APP_BASE, projectPath, ROUTES } from '../routes'
+import { APP_BASE, projectPath, ROUTES } from '../routeConfig'
 import { AppContext } from './AppContext'
 import '../App.css'
 
@@ -34,7 +34,7 @@ class PageErrorBoundary extends Component {
 
   render() {
     if (!this.state.failed) return this.props.children
-    return <section className="page-crash" role="alert"><h1>Something went wrong on this page</h1><p>You can go back to Home or reload this page.</p><div><Link className="primary button-link" to={ROUTES.home}>Go to Home</Link><button onClick={() => window.location.reload()}>Reload page</button></div></section>
+    return <section className="page-crash" role="alert"><h1>Something went wrong on this page</h1><p>You can go back to Home or reload this page.</p><div><Link className="primary button-link" to={ROUTES.landing}>Go home</Link><button onClick={() => window.location.reload()}>Reload page</button></div></section>
   }
 }
 

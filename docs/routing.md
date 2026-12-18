@@ -14,7 +14,7 @@
 | Other `/app/*` | Friendly studio not found | App shell |
 | Other URLs | Friendly public not found | Public layout |
 
-`src/routes.jsx` is the route table and the source of the path constants. Route content loads on demand. The project ID is URL encoded by `projectPath`; opening a project adds the current screen to navigation state so closing its detail view returns to that screen. A direct link without that state returns to Home. Unknown projects show a useful not-found message.
+`src/routes.jsx` is the route table; `src/routeConfig.js` holds the shared path constants used by links and redirects. The app shell is ready as soon as `/app` matches, while each screen loads on demand. The project ID is URL encoded by `projectPath`; opening a project adds the current screen to navigation state so closing its detail view returns to that screen. A direct link without that state returns to Home. Unknown projects show a useful not-found message.
 
 ## Layout tree
 

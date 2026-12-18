@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ProjectPanel } from './ProjectPanel'
-import { ROUTES } from '../routes'
+import { ROUTES } from '../routeConfig'
 import { useAppContext } from './AppContext'
 
 export function ProjectPage() {

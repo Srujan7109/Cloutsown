@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Outlet } from 'react-router-dom'
 import { APP_NAME, DEMO_VIDEO_URL, GITHUB_URL, HACKATHON_NAME } from '../siteConfig'
-import { prefetchHomePage, ROUTES } from '../routes'
+import { prefetchHomePage } from '../routes'
+import { ROUTES } from '../routeConfig'
 import './landing.css'
 
 function Reveal({ children, className = '' }) {
