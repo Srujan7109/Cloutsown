@@ -1,8 +1,8 @@
 import { Component, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api, isBackendUnavailable } from '../api'
-import { APP_NAME } from '../siteConfig'
-import { APP_BASE, projectPath, ROUTES } from '../routeConfig'
+import { APP_NAME, APP_BASE, projectPath, ROUTES } from '../paths'
+import { ErrorDetails } from '../ErrorDetails'
 import { AppContext } from './AppContext'
 import '../App.css'
 
@@ -28,13 +28,14 @@ function Icon({ name }) {
 }
 
 class PageErrorBoundary extends Component {
-  state = { failed: false }
+  state = { failed: false, error: null, info: null }
 
-  static getDerivedStateFromError() { return { failed: true } }
+  static getDerivedStateFromError(error) { return { failed: true, error } }
+  componentDidCatch(error, info) { this.setState({ info }); console.error('Studio page render failed', error, info.componentStack) }
 
   render() {
     if (!this.state.failed) return this.props.children
-    return <section className="page-crash" role="alert"><h1>Something went wrong on this page</h1><p>You can go back to Home or reload this page.</p><div><Link className="primary button-link" to={ROUTES.landing}>Go home</Link><button onClick={() => window.location.reload()}>Reload page</button></div></section>
+    return <section className="page-crash" role="alert"><h1>Something went wrong on this page</h1><p>You can go back to Home or reload this page.</p><ErrorDetails error={this.state.error} componentStack={this.state.info?.componentStack}/><div><Link className="primary button-link" to={ROUTES.home}>Go home</Link><button onClick={() => window.location.reload()}>Reload page</button></div></section>
   }
 }
 
@@ -87,9 +88,9 @@ export function AppLayout() {
         return { status: 'rejected', reason }
       })
       const [list, checks, current] = await Promise.all([
-        settle(api.projects(), setProjects, () => setProjectsLoading(false)),
-        settle(api.health(), setHealth, () => setHealthLoading(false)),
-        settle(api.job(), setJob, () => {}),
+        settle(api.projects(), value => setProjects(Array.isArray(value) ? value : []), () => setProjectsLoading(false)),
+        settle(api.health(), value => setHealth(value && typeof value === 'object' ? value : null), () => setHealthLoading(false)),
+        settle(api.job(), value => setJob(value && typeof value === 'object' ? value : { state: 'idle' }), () => {}),
       ])
       const failures = [list, checks, current].filter(result => result.status === 'rejected')
       if (failures.length) {
@@ -138,7 +139,7 @@ export function AppLayout() {
   }, [])
 
   const loadSchedule = useCallback(async () => {
-    try { setSchedule(await api.schedule()); setScheduleError('') }
+    try { const value = await api.schedule(); setSchedule(Array.isArray(value) ? value : []); setScheduleError('') }
     catch (requestError) { setScheduleError(requestError.message); reportError(requestError) }
   }, [reportError])
 
@@ -147,8 +148,9 @@ export function AppLayout() {
     setProjectError(null)
     try {
       const next = await api.project(id)
-      setProjectDetail(next)
-      return next
+      const safe = next && typeof next === 'object' ? next : null
+      setProjectDetail(safe)
+      return safe
     } catch (requestError) {
       setProjectDetail(null)
       setProjectError(requestError)
@@ -247,21 +249,21 @@ export function AppLayout() {
   async function makeSuggestions() {
     setSuggestionLoading(true)
     setSuggestionsError('')
-    try { setSuggestions(await api.generateSuggestions(provider)) }
+    try { const value = await api.generateSuggestions(provider); setSuggestions(value && typeof value === 'object' ? { ...value, ideas: Array.isArray(value.ideas) ? value.ideas : [] } : { ideas: [] }) }
     catch (requestError) { setSuggestionsError(requestError.message); reportError(requestError) }
     finally { setSuggestionLoading(false) }
   }
 
   const loadSavedSuggestions = useCallback(async () => {
     setSuggestionsError('')
-    try { setSuggestions(await api.suggestions()) }
+    try { const value = await api.suggestions(); setSuggestions(value && typeof value === 'object' ? { ...value, ideas: Array.isArray(value.ideas) ? value.ideas : [] } : { ideas: [] }) }
     catch (requestError) { setSuggestionsError(requestError.message); reportError(requestError) }
   }, [reportError])
 
   const loadAnalytics = useCallback(async () => {
     setLoading(true)
     setAnalyticsError('')
-    try { setAnalytics(await api.analytics()) }
+    try { const value = await api.analytics(); setAnalytics(value && typeof value === 'object' ? value : null) }
     catch (requestError) { setAnalyticsError(requestError.message); reportError(requestError) }
     finally { setLoading(false) }
   }, [reportError])

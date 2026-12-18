@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 const source = await readFile(new URL('./routes.jsx', import.meta.url), 'utf8')
-const config = await readFile(new URL('./routeConfig.js', import.meta.url), 'utf8')
+const config = await readFile(new URL('./paths.js', import.meta.url), 'utf8')
 
 test('the public landing and workspace pages have stable route entries', () => {
   for (const route of ["landing: '/'", "home: APP_BASE", "newReel: `${APP_BASE}/${ROUTE_SEGMENTS.newReel}`",

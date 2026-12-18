@@ -14,7 +14,7 @@
 | Other `/app/*` | Friendly studio not found | App shell |
 | Other URLs | Friendly public not found | Public layout |
 
-`src/routes.jsx` is the route table; `src/routeConfig.js` holds the shared path constants used by links and redirects. The app shell is ready as soon as `/app` matches, while each screen loads on demand. The project ID is URL encoded by `projectPath`; opening a project adds the current screen to navigation state so closing its detail view returns to that screen. A direct link without that state returns to Home. Unknown projects show a useful not-found message.
+`src/routes.jsx` is the route table; `src/paths.js` holds the shared app name and path constants used by links and redirects. The app shell is ready as soon as `/app` matches, while each screen loads on demand. The project ID is URL encoded by `projectPath`; opening a project adds the current screen to navigation state so closing its detail view returns to that screen. A direct link without that state returns to Home. Unknown projects show a useful not-found message.
 
 ## Layout tree
 
@@ -44,6 +44,10 @@ The route effect updates the document title, scroll position, and heading focus 
 `/app/studio/:id/edit` is reserved in the route plan for a future editing surface; it is not an active route.
 
 Static hosts must send unknown paths to `index.html`. The frontend includes a Netlify `_redirects` file and a Vercel rewrite for this purpose. The Vite development server handles SPA routes locally.
+
+## Debugging a route failure
+
+`ShellLoadBoundary` protects the studio layout, and `PageErrorBoundary` protects each lazy screen. Both write the error and React component stack to the browser console. In development, the page shows the error name, message, first stack lines, and component stack in an open details box. In production, it keeps the friendly message and offers a button to copy those details. A failed dynamic import also shows a reload hint. The app shell renders before API requests finish, so a backend outage appears as a request banner instead of a route crash. Shared app and route names live in dependency-free `src/paths.js`; the landing page prefetch helper is in `src/prefetch.js` to keep the route table out of the landing import graph.
 
 ## What each page shows when the backend is off
 

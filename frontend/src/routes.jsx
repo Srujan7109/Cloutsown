@@ -1,14 +1,13 @@
 import { Component, lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { APP_NAME } from './siteConfig'
-import { APP_BASE, ROUTES, ROUTE_SEGMENTS } from './routeConfig'
+import { APP_NAME, APP_BASE, ROUTES, ROUTE_SEGMENTS } from './paths'
 import { AppLayout } from './app/AppLayout'
 import { Landing, LandingLayout } from './landing/Landing'
+import { ErrorDetails } from './ErrorDetails'
 
-export { APP_BASE, ROUTES, ROUTE_SEGMENTS, projectPath } from './routeConfig'
+export { APP_BASE, ROUTES, ROUTE_SEGMENTS, projectPath } from './paths'
 
 const loadHomePage = () => import('./app/HomePage.jsx')
-export const prefetchHomePage = () => loadHomePage().catch(() => {})
 function loadRoute(importer, name) {
   let timer
   const timeout = new Promise((_, reject) => { timer = window.setTimeout(() => reject(new Error(`The ${name} page took too long to load.`)), 15000) })
@@ -21,13 +20,14 @@ const SchedulePage = lazy(() => loadRoute(() => import('./app/SchedulePage.jsx')
 const AnalyticsPage = lazy(() => loadRoute(() => import('./app/AnalyticsPage.jsx'), 'AnalyticsPage'))
 
 class ShellLoadBoundary extends Component {
-  state = { failed: false }
+  state = { failed: false, error: null, info: null }
 
-  static getDerivedStateFromError() { return { failed: true } }
+  static getDerivedStateFromError(error) { return { failed: true, error } }
+  componentDidCatch(error, info) { this.setState({ info }); console.error('Studio shell render failed', error, info.componentStack) }
 
   render() {
     if (!this.state.failed) return this.props.children
-    return <div className="app-shell"><header className="topbar"><Link className="brand" to={ROUTES.home}>{APP_NAME}</Link></header><main className="shell"><section className="page-crash" role="alert"><h1>Something went wrong on this page</h1><p>The workspace could not be loaded.</p><div><Link className="primary button-link" to={ROUTES.landing}>Go to the landing page</Link><button onClick={() => window.location.reload()}>Reload page</button></div></section></main></div>
+    return <div className="app-shell"><header className="topbar"><Link className="brand" to={ROUTES.home}>{APP_NAME}</Link></header><main className="shell"><section className="page-crash" role="alert"><h1>Something went wrong on this page</h1><p>The workspace could not be loaded.</p><ErrorDetails error={this.state.error} componentStack={this.state.info?.componentStack}/><div><Link className="primary button-link" to={ROUTES.landing}>Go to the landing page</Link><button onClick={() => window.location.reload()}>Reload page</button></div></section></main></div>
   }
 }
 

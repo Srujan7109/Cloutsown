@@ -1,3 +1,4 @@
+export const APP_NAME = 'Cloutsown'
 export const APP_BASE = '/app'
 export const ROUTE_SEGMENTS = Object.freeze({
   newReel: 'new',

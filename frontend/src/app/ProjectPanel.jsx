@@ -3,10 +3,12 @@ import { useEffect, useState } from 'react'
 const label = value => (value || 'unknown').replaceAll('_', ' ')
 
 export function ProjectPanel({ detail, busy, editing, setEditing, onEdit, onAction, job }) {
-  const [draft, setDraft] = useState(detail.script)
-  useEffect(() => setDraft(detail.script), [detail.script])
+  const rawScript = detail.script && typeof detail.script === 'object' ? detail.script : {}
+  const script = { hook: '', narration: '', caption_text: '', ...rawScript, hashtags: Array.isArray(rawScript.hashtags) ? rawScript.hashtags : [] }
+  const [draft, setDraft] = useState(script)
+  useEffect(() => setDraft(script), [detail.script])
   const steps = ['script_pending', 'script_approved', 'voice_done', 'captions_done', 'video_pending_approval', 'video_approved']
-  const script = detail.script
+  const files = Array.isArray(detail.files) ? detail.files : []
   return <><span className="eyebrow">PROJECT · {detail.id}</span><h2>{detail.idea}</h2><span className="badge">{label(detail.status)}</span>
     {job.project === detail.id && job.state === 'failed' && <div className="error job-error"><b>{label(job.failed_station)} failed</b><p>{job.error}</p><button disabled={busy} onClick={() => onAction(detail.id, job.action === 'script_regenerate' ? 'script/regenerate' : job.action === 'video_rerender' ? 'video/rerender' : 'advance')}>Retry</button></div>}
     {job.project === detail.id && busy && <div className="jobstrip"><span className="spinner"/> Working on {label(job.step || job.action)}…</div>}
@@ -18,7 +20,7 @@ export function ProjectPanel({ detail, busy, editing, setEditing, onEdit, onActi
     <section className="panel-section"><h3>Video</h3>{detail.has_video ? <div className="video-box"><video controls playsInline src={`/api/projects/${encodeURIComponent(detail.id)}/video`}/></div> : <p className="empty">Video appears after captions and rendering are complete.</p>}{['script_approved', 'voice_done', 'captions_done'].includes(detail.status) && <button className="primary" disabled={busy} onClick={() => onAction(detail.id, 'advance')}>Continue pipeline</button>}{detail.status === 'video_pending_approval' && <div className="actions"><button className="primary" disabled={busy} onClick={() => onAction(detail.id, 'video/approve')}>Approve video</button><button disabled={busy} onClick={() => onAction(detail.id, 'video/rerender')}>Re-render</button></div>}</section>
     {['video_approved', 'scheduled', 'posted'].includes(detail.status) && <PostKit detail={detail} onAction={onAction} busy={busy}/>}
     {detail.status === 'posted' && <Results detail={detail} onAction={onAction} busy={busy}/>}
-    <section className="panel-section"><h3>Project files</h3><div className="file-list">{detail.files.map(file => <span key={file}>▧ {file}</span>)}</div></section>
+    <section className="panel-section"><h3>Project files</h3><div className="file-list">{files.map(file => <span key={file}>▧ {file}</span>)}</div></section>
   </>
 }
 
@@ -45,7 +47,7 @@ function PostKit({ detail, onAction, busy }) {
 
 function Results({ detail, onAction, busy }) {
   const [entry, setEntry] = useState({ label: '', views: '', likes: '', comments: '', shares: '', saves: '', avg_watch_sec: '', follows: '' })
-  const results = detail.results || []
+  const results = Array.isArray(detail.results) ? detail.results : []
   const submit = event => { event.preventDefault(); const body = { ...entry }; for (const key of Object.keys(body)) if (body[key] === '') delete body[key]; else if (key !== 'label') body[key] = Number(body[key]); onAction(detail.id, 'results', 'POST', body); setEntry({ label: '', views: '', likes: '', comments: '', shares: '', saves: '', avg_watch_sec: '', follows: '' }) }
   return <section className="panel-section"><h3>Results</h3><form className="result-form" onSubmit={submit}><label>Label<input required placeholder="day 1" value={entry.label} onChange={event => setEntry({ ...entry, label: event.target.value })}/></label>{['views', 'likes', 'comments', 'shares', 'saves', 'avg_watch_sec', 'follows'].map(key => <label key={key}>{key.replaceAll('_', ' ')}<input type="number" min="0" step={key === 'avg_watch_sec' ? 'any' : '1'} required={['views', 'likes', 'comments', 'shares', 'saves'].includes(key)} value={entry[key]} onChange={event => setEntry({ ...entry, [key]: event.target.value })}/></label>)}<button className="primary" disabled={busy}>Add results</button></form>
     <div className="result-table">{results.map((row, index) => <article key={`${row.logged_at}-${index}`}><b>{row.label}</b><span>{['views', 'likes', 'comments', 'shares', 'saves'].map(key => `${key}: ${row[key] ?? 0}`).join(' · ')}</span><button disabled={busy} onClick={() => { const views = window.prompt('Views', row.views ?? 0); if (views !== null) onAction(detail.id, `results/${index}`, 'PUT', { ...row, views: Number(views) }) }}>Edit</button><button disabled={busy} onClick={() => onAction(detail.id, `results/${index}`, 'DELETE')}>Delete</button></article>)}</div>
