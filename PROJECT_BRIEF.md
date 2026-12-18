@@ -250,3 +250,4 @@ Commit after each working step with a clear message.
 - **Free LLM provider:** Gemini vs Groq, decide in Step 1 after testing output quality.
 - **Instagram developer setup** (Meta app, tokens): handled at Step 7.
 TRIALYtrialy!@#$0987
+- Frontend routes live in `frontend/src/routes.jsx` and are documented in `docs/routing.md`.

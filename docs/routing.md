@@ -1,0 +1,46 @@
+# Frontend routes
+
+## Route map
+
+| URL | Screen | Layout |
+| --- | --- | --- |
+| `/` | Public landing page | Public layout |
+| `/app` | Home and project list | App shell |
+| `/app/new` | New reel workspace | App shell |
+| `/app/project/:id` | Project detail panel | App shell |
+| `/app/schedule` | Schedule | App shell |
+| `/app/analytics` | Analytics | App shell |
+| `/dashboard` | Redirects to `/app` | App shell destination |
+| Other `/app/*` | Friendly studio not found | App shell |
+| Other URLs | Friendly public not found | Public layout |
+
+`src/routes.jsx` is the route table and the source of the path constants. Route content loads on demand. The project ID is URL encoded by `projectPath`; opening a project adds the current screen to navigation state so closing its detail view returns to that screen. A direct link without that state returns to Home. Unknown projects show a useful not-found message.
+
+## Layout tree
+
+```text
+BrowserRouter
+├── Public layout
+│   ├── / landing page
+│   └── public not found
+└── /app app shell
+    ├── Home
+    ├── New reel
+    ├── Project detail
+    ├── Schedule
+    ├── Analytics
+    └── studio not found
+```
+
+The route effect updates the document title, scroll position, and heading focus after navigation. Hash links on the landing page scroll to their section. Browser history works through normal links and router navigation.
+
+## Adding a route
+
+1. Add its path to `ROUTE_SEGMENTS` and `ROUTES` in `src/routes.jsx`.
+2. Add a lazy page import and route under the correct layout.
+3. Add the matching title in `RouteEffects` and a drawer link if it belongs in studio navigation.
+4. Update this map and `docs/landing-checklist.md`.
+
+`/app/studio/:id/edit` is reserved in the route plan for a future editing surface; it is not an active route.
+
+Static hosts must send unknown paths to `index.html`. The frontend includes a Netlify `_redirects` file and a Vercel rewrite for this purpose. The Vite development server handles SPA routes locally.

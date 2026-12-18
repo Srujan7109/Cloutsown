@@ -9,3 +9,4 @@
 - Refreshed the Cloutsown dashboard shell, calendar, and New reel workspace.
 
 - Improved responsive layouts for phones, tablets, zoom, and wide screens.
+- Added a public Cloutsown landing page and URL-based workspace navigation.
