@@ -249,3 +249,4 @@ Commit after each working step with a clear message.
 - **Voice choice** per account: to be decided after listening to samples.
 - **Free LLM provider:** Gemini vs Groq, decide in Step 1 after testing output quality.
 - **Instagram developer setup** (Meta app, tokens): handled at Step 7.
+TRIALYtrialy!@#$0987

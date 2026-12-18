@@ -48,4 +48,5 @@ There is no Instagram API, login, scraping, or posting automation. Result number
 
 ## 7. Decisions and why
 
+q
 Project folders remain the source of truth. The schedule only reminds the owner about a time they entered; its default posting window is a sample owner choice, not a data-based recommendation. Status changes happen only after the owner chooses Mark scheduled, Mark posted, Skip, or Undo.
