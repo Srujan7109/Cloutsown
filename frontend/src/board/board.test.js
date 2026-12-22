@@ -2,6 +2,17 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { boardColumns } from './boardConfig.js'
+import { getLegalMoves } from './moves.js'
+
+test('legal card moves match approval, post and undo transitions', () => {
+  assert.deepEqual(getLegalMoves('script_pending'), { targets: ['building'] })
+  assert.deepEqual(getLegalMoves('video_pending_approval'), { targets: ['ready'] })
+  assert.deepEqual(getLegalMoves('video_approved'), { targets: ['scheduled'] })
+  assert.deepEqual(getLegalMoves('scheduled'), { targets: ['posted', 'undo'] })
+  assert.deepEqual(getLegalMoves('posted'), { targets: ['undo'] })
+  assert.deepEqual(getLegalMoves('idea'), { targets: [], reason: 'Approve the script first' })
+  assert.deepEqual(getLegalMoves('script_approved'), { targets: [], reason: 'Videos are built automatically' })
+})
 
 test('board columns cover the requested project statuses in order', () => {
   assert.deepEqual(boardColumns.map(column => column.id), ['ideas', 'script_review', 'building', 'video_review', 'ready', 'scheduled', 'posted'])

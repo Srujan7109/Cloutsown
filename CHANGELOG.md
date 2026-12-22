@@ -17,3 +17,4 @@
 
 - Fixed JSX text arrows across the landing page so the frontend compiles cleanly.
 - Added a read-only production board to Creation Studio with idea and project status columns.
+- Added project card move menus with approval, scheduling, posting, and undo actions.

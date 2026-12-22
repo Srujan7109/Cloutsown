@@ -350,8 +350,10 @@ export function AppLayout() {
       await refresh();
       await loadSchedule();
       if (projectDetail?.id === id) await loadProject(id);
+      return true;
     } catch (requestError) {
       reportError(requestError);
+      return false;
     }
   }
 

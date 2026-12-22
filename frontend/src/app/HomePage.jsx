@@ -5,6 +5,7 @@ import { ProjectCard } from './ProjectCard'
 import { Analytics } from './AnalyticsView'
 import { ROUTES } from '../paths'
 import { useAppContext } from './AppContext'
+import { performMove } from '../board/moveActions'
 
 const filters = ['All', 'Needs approval', 'In progress', 'Ready to post', 'Scheduled', 'Posted']
 const zone = 'Asia/Kolkata'
@@ -18,13 +19,20 @@ const dateInZone = () => {
 function loadExpanded() { try { return window.localStorage.getItem('reelflow.performance.expanded') !== 'false' } catch { return true } }
 
 export function HomePage() {
-  const { projects, projectsLoading, filter, setFilter, visible, openProject, schedule, scheduleLoading, scheduleError, loadSchedule, analytics, analyticsError, loading, loadAnalytics, busy, perform, error, offline, reportError, retryToken } = useAppContext()
+  const { projects, projectsLoading, filter, setFilter, visible, openProject, loadProject, schedule, scheduleLoading, scheduleError, loadSchedule, analytics, analyticsError, loading, loadAnalytics, busy, job, perform, error, offline, reportError, retryToken } = useAppContext()
   const [month, setMonth] = useState(dateInZone)
   const [day, setDay] = useState(dayKey(new Date()))
   const [events, setEvents] = useState([])
   const [calendarLoading, setCalendarLoading] = useState(true)
   const [calendarError, setCalendarError] = useState('')
   const [expanded, setExpanded] = useState(loadExpanded)
+  const [moveAnnouncement, setMoveAnnouncement] = useState('')
+  const moveProject = async (item, target) => {
+    const detail = target === 'building' ? await loadProject(item.id) : item
+    if (!detail) return
+    const message = await performMove(detail, target, perform)
+    if (message) setMoveAnnouncement(message)
+  }
   const monthLabel = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: zone }).format(month)
 
   useEffect(() => { if (!offline) loadSchedule() }, [loadSchedule, offline, retryToken])
@@ -72,11 +80,11 @@ export function HomePage() {
       <section className="card project-list projects-area">
         <div className="section-title"><div><span className="eyebrow">YOUR WORK</span><h2>All projects</h2></div><Link className="primary button-link" to={ROUTES.newReel}>+ New reel</Link></div>
         <div className="chips" aria-label="Filter projects">{filters.map(item => <button key={item} className={filter === item ? 'chosen' : ''} aria-pressed={filter === item} onClick={() => setFilter(item)}>{item}</button>)}</div>
-        {offline ? <p className="empty">Projects are unavailable while offline.</p> : projectsLoading ? <p className="empty">Loading projects...</p> : projects.filter(visible).some(project => project.status !== 'invalid') ? <div className="cards">{projects.filter(visible).filter(project => project.status !== 'invalid').map(project => <ProjectCard key={project.id} item={project} onClick={() => openProject(project.id)}/>)}</div> : <p className="empty">No projects in this view yet.</p>}
+        {offline ? <p className="empty">Projects are unavailable while offline.</p> : projectsLoading ? <p className="empty">Loading projects...</p> : projects.filter(visible).some(project => project.status !== 'invalid') ? <div className="cards">{projects.filter(visible).filter(project => project.status !== 'invalid').map(project => <ProjectCard key={project.id} item={project} onClick={() => openProject(project.id)} onMove={moveProject} busy={job.state === 'running'}/>)}</div> : <p className="empty">No projects in this view yet.</p>}
         {!projectsLoading && filter === 'All' && invalid.length > 0 && <details className="invalid-folders"><summary>{invalid.length} folders need attention</summary>{invalid.map(item => <p className="muted" key={item.id}><strong>{item.id}</strong> -- {item.reason || 'Project data is invalid.'}</p>)}</details>}
       </section>
       <aside className="side-column">
-        <section className="card waiting-card waiting-area"><div className="section-title"><h2>Waiting for you</h2><span className="count">{waiting.length}</span></div>{offline ? <p className="empty">Approvals are unavailable while offline.</p> : projectsLoading ? <p className="empty">Loading projects...</p> : waiting.map(project => <ProjectCard key={project.id} item={project} onClick={() => openProject(project.id)}/>)}{!offline && !projectsLoading && !waiting.length && <p className="empty">No approvals waiting.</p>}</section>
+        <section className="card waiting-card waiting-area"><div className="section-title"><h2>Waiting for you</h2><span className="count">{waiting.length}</span></div>{offline ? <p className="empty">Approvals are unavailable while offline.</p> : projectsLoading ? <p className="empty">Loading projects...</p> : waiting.map(project => <ProjectCard key={project.id} item={project} onClick={() => openProject(project.id)} onMove={moveProject} busy={job.state === 'running'}/>)}{!offline && !projectsLoading && !waiting.length && <p className="empty">No approvals waiting.</p>}</section>
         <section className="card calendar-card calendar-area" aria-labelledby="calendar-title">
           <div className="section-title"><h2 id="calendar-title">Calendar</h2></div>
           <div className="calendar-heading"><button aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1, 12))}>{"\u2039"}</button><b>{monthLabel}</b><button aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1, 12))}>{"\u203a"}</button><button onClick={() => { setMonth(dateInZone()); setDay(today) }}>Today</button></div>
@@ -87,5 +95,6 @@ export function HomePage() {
     </div>
     <section className="card upcoming-card upcoming-area"><div className="section-title"><div><span className="eyebrow">OWNER PLANS</span><h2>Upcoming and overdue</h2></div></div>{offline ? <p className="empty">Schedule is unavailable while offline.</p> : scheduleError ? <p className="empty">Schedule data is unavailable.</p> : scheduleLoading ? <p className="empty">Loading schedule...</p> : upcoming.length ? upcoming.map(item => <article className={`schedule-row ${item.overdue ? 'overdue-row' : ''}`} key={item.id}><button className="schedule-open" onClick={() => openProject(item.id)}><span>{item.planned_at || 'Time not set'}</span><b>{item.hook || item.id}</b><span>{item.overdue ? 'Overdue' : label(item.post_state)}</span></button>{item.overdue && <div className="schedule-actions"><button disabled={busy} onClick={() => perform(item.id, 'post/mark', 'POST', { state: 'posted' })}>Mark posted</button><button disabled={busy} onClick={() => { const planned_at = window.prompt('New planned time in ISO 8601 with offset', item.planned_at); if (planned_at) perform(item.id, 'post', 'PUT', { planned_at }) }}>Reschedule</button></div>}</article>) : <p className="empty">No planned posts yet.</p>}</section>
     <section className="card performance-card performance-area"><button className="performance-toggle" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}><span><span className="eyebrow">OWNER-ENTERED RESULTS</span><strong>Performance</strong></span><span aria-hidden="true">{expanded ? '-' : '+'}</span></button>{expanded && (offline ? <p className="empty">Performance data is unavailable while offline.</p> : analyticsError ? <p className="empty">Performance data is unavailable.</p> : <Analytics data={analytics} loading={loading}/>)}</section></div>
+    <div className="sr-only" aria-live="polite" aria-atomic="true">{moveAnnouncement}</div>
   </>
 }
