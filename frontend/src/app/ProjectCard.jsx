@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatSeconds } from './format'
-import { getLegalMoves } from '../board/moves'
+import { getLegalMoves } from './legalMoves'
 
 const label = value => (value || 'unknown').replaceAll('_', ' ')
 

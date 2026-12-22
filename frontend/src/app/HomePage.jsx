@@ -5,7 +5,7 @@ import { ProjectCard } from './ProjectCard'
 import { Analytics } from './AnalyticsView'
 import { ROUTES } from '../paths'
 import { useAppContext } from './AppContext'
-import { performMove } from '../board/moveActions'
+import { performMove } from './projectMoves'
 
 const filters = ['All', 'Needs approval', 'In progress', 'Ready to post', 'Scheduled', 'Posted']
 const zone = 'Asia/Kolkata'

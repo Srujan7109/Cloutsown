@@ -18,7 +18,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from api.ideas import router as ideas_router
 from pipeline import controller
 from stations.llm import LLMError, generate_text
 from stations.script.generator import edit_script
@@ -39,7 +38,6 @@ JOB = {"state": "idle", "project": None, "action": None, "step": None,
        "started_at": None, "finished_at": None, "error": None, "failed_station": None}
 SUGGESTIONS_PATH = controller.BACKEND.parent / "data" / "suggestions.json"
 
-app.include_router(ideas_router)
 
 
 @app.on_event("startup")

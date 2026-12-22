@@ -8,4 +8,3 @@ export function getLegalMoves(status) {
   if (['script_approved', 'voice_done', 'captions_done'].includes(status)) return { targets: [], reason: 'Videos are built automatically' }
   return { targets: [] }
 }
-
