@@ -28,3 +28,17 @@ test('board fetches ideas once and gives the board keyboard and region affordanc
   assert.match(source, /role="region" tabIndex="0" aria-label="Production board columns"/)
   assert.match(source, /localStorage\.setItem\('studio-board-collapsed'/)
 })
+
+test('board exposes responsive native drag, shared move actions, filters and attention controls', async () => {
+  const source = await readFile(new URL('./Board.jsx', import.meta.url), 'utf8')
+  assert.match(source, /matchMedia\('\(min-width: 768px\)'\)/)
+  assert.match(source, /getLegalMoves\(dragged\.status\)/)
+  assert.match(source, /performMove\(dragged, target, perform\)/)
+  assert.match(source, /className="board-move"/)
+  assert.match(source, /Needs attention/)
+  assert.match(source, /overdue planned/)
+  assert.match(source, /invalid project/)
+  assert.match(source, /Search<input type="search"/)
+  assert.match(source, /<option value="planned">Planned time/)
+  assert.match(source, /board-stepper is-running/)
+})

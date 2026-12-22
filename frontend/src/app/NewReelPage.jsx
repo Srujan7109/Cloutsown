@@ -5,7 +5,7 @@ import { Board } from '../board/Board'
 
 export function NewReelPage() {
   const { health, healthLoading, provider, setProvider, form, setForm, createReel, busy, ideaLoading, ideaError, suggestions,
-    suggestionsError, suggestionLoading, makeSuggestions, loadSavedSuggestions, projects, projectsLoading, offline, error, retryToken } = useAppContext()
+    suggestionsError, suggestionLoading, makeSuggestions, loadSavedSuggestions, projects, projectsLoading, offline, error, retryToken, job, schedule, perform } = useAppContext()
   const ideaHeading = useRef(null)
 
   useEffect(() => { if (!offline) loadSavedSuggestions() }, [loadSavedSuggestions, offline, retryToken])
@@ -16,7 +16,7 @@ export function NewReelPage() {
 
   return <>
     <div className="page-title"><span className="eyebrow">CREATE AND ORGANISE</span><h1 tabIndex="-1">Creation Studio</h1></div>
-    <Board projects={projects} projectsLoading={projectsLoading} offline={offline} error={error}/>
+    <Board projects={projects} projectsLoading={projectsLoading} offline={offline} error={error} job={job} schedule={schedule} perform={perform}/>
     <div className="new-grid">
       <section className="card workflow-card"><span className="eyebrow">START WITH A STORY</span><h2 ref={ideaHeading} tabIndex="-1">Idea</h2><p className="card-description">Turn your idea into a script and run it to approval.</p>
         {ideaError && !error && !offline && <p className="inline-error" role="alert">{ideaError}</p>}
