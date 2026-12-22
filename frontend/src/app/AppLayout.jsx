@@ -21,9 +21,7 @@ import "../App.css";
 
 const navigation = [
   { label: "Home", to: ROUTES.home, end: true, icon: "home" },
-  { label: "New reel", to: ROUTES.newReel, icon: "new" },
-  { label: "Schedule", to: ROUTES.schedule, icon: "schedule" },
-  { label: "Analytics", to: ROUTES.analytics, icon: "analytics" },
+  { label: "Creation Studio", to: ROUTES.newReel, icon: "new" },
 ];
 const label = (value) => (value || "unknown").replaceAll("_", " ");
 const requestMessage = (error) =>
@@ -114,6 +112,7 @@ export function AppLayout() {
   const [healthLoading, setHealthLoading] = useState(true);
   const [job, setJob] = useState({ state: "idle" });
   const [schedule, setSchedule] = useState([]);
+  const [scheduleLoading, setScheduleLoading] = useState(false);
   const [filter, setFilter] = useState("All");
   const [provider, setProvider] = useState("gemini");
   const [form, setForm] = useState({ genre: "", idea: "", summary: "" });
@@ -139,6 +138,8 @@ export function AppLayout() {
   const offlineRef = useRef(false);
   const retryDelay = useRef(2000);
   const refreshInFlight = useRef(null);
+  const scheduleInFlight = useRef(null);
+  const analyticsInFlight = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
   const busy = job.state === "running";
@@ -231,15 +232,23 @@ export function AppLayout() {
     setProjectError(null);
   }, []);
 
-  const loadSchedule = useCallback(async () => {
-    try {
-      const value = await api.schedule();
-      setSchedule(Array.isArray(value) ? value : []);
-      setScheduleError("");
-    } catch (requestError) {
-      setScheduleError(requestError.message);
-      reportError(requestError);
-    }
+  const loadSchedule = useCallback(() => {
+    if (scheduleInFlight.current) return scheduleInFlight.current;
+    setScheduleLoading(true);
+    const operation = (async () => {
+      try {
+        const value = await api.schedule();
+        setSchedule(Array.isArray(value) ? value : []);
+        setScheduleError("");
+      } catch (requestError) {
+        setScheduleError(requestError.message);
+        reportError(requestError);
+      } finally {
+        setScheduleLoading(false);
+      }
+    })();
+    scheduleInFlight.current = operation;
+    return operation.finally(() => { if (scheduleInFlight.current === operation) scheduleInFlight.current = null; });
   }, [reportError]);
 
   const loadProject = useCallback(
@@ -396,18 +405,23 @@ export function AppLayout() {
     }
   }, [reportError]);
 
-  const loadAnalytics = useCallback(async () => {
+  const loadAnalytics = useCallback(() => {
+    if (analyticsInFlight.current) return analyticsInFlight.current;
     setLoading(true);
     setAnalyticsError("");
-    try {
-      const value = await api.analytics();
-      setAnalytics(value && typeof value === "object" ? value : null);
-    } catch (requestError) {
-      setAnalyticsError(requestError.message);
-      reportError(requestError);
-    } finally {
-      setLoading(false);
-    }
+    const operation = (async () => {
+      try {
+        const value = await api.analytics();
+        setAnalytics(value && typeof value === "object" ? value : null);
+      } catch (requestError) {
+        setAnalyticsError(requestError.message);
+        reportError(requestError);
+      } finally {
+        setLoading(false);
+      }
+    })();
+    analyticsInFlight.current = operation;
+    return operation.finally(() => { if (analyticsInFlight.current === operation) analyticsInFlight.current = null; });
   }, [reportError]);
 
   async function saveScript(event, draft) {
@@ -452,6 +466,7 @@ export function AppLayout() {
     retryToken,
     saveScript,
     schedule,
+    scheduleLoading,
     scheduleError,
     setAnalyticsError,
     setDrawer,
@@ -480,105 +495,21 @@ export function AppLayout() {
     <AppContext.Provider value={context}>
       <div className="app-shell">
         <header className="topbar">
-          <button
-            ref={menuButton}
-            className="icon-button"
-            aria-label="Open navigation"
-            aria-expanded={drawer}
-            onClick={() => setDrawer(true)}
-          >
-            <svg aria-hidden="true" viewBox="0 0 24 24">
-              <path d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
+          <button ref={menuButton} className="icon-button" aria-label="Open navigation" aria-expanded={drawer} onClick={() => setDrawer(true)}>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
           </button>
-          <Link className="brand" to={ROUTES.home}>
-            {APP_NAME}
-          </Link>
+          <Link className="brand" to={ROUTES.home}>{APP_NAME}</Link>
           <span className="topbar-spacer" />
-          {jobText && (
-            <button
-              className={`job-pill ${job.state === "failed" ? "failed" : ""}`}
-              title={jobText}
-              onClick={() =>
-                job.state === "failed" &&
-                document
-                  .getElementById("job-error")
-                  ?.scrollIntoView({ block: "center" })
-              }
-            >
-              {busy && <i className="spinner" />}
-              <span className="job-label">{jobText}</span>
-            </button>
-          )}
-          <span className="local-pill" role="img" aria-label="Local workspace">
-            <span aria-hidden="true">â—</span>
-            <span className="local-label">Local workspace</span>
-          </span>
+          {jobText && <button className={`job-pill ${job.state === "failed" ? "failed" : ""}`} title={jobText} onClick={() => job.state === "failed" && document.getElementById("job-error")?.scrollIntoView({ block: "center" })}>{busy && <i className="spinner" />}<span className="job-label">{jobText}</span></button>}
+          <span className="local-pill" role="img" aria-label="Local workspace"><span aria-hidden="true">{"\u25cf"}</span><span className="local-label">Local workspace</span></span>
         </header>
-        {drawer && (
-          <div
-            className="drawer-overlay"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) {
-                setDrawer(false);
-                menuButton.current?.focus();
-              }
-            }}
-          >
-            <aside className="drawer" aria-label="Main navigation">
-              <div className="drawer-heading">
-                {APP_NAME}
-                <button
-                  className="icon-button"
-                  aria-label="Close navigation"
-                  onClick={() => {
-                    setDrawer(false);
-                    menuButton.current?.focus();
-                  }}
-                >
-                  Ã—
-                </button>
-              </div>
-              <nav>
-                {navigation.map((item, index) => (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    end={item.end}
-                    ref={index === 0 ? firstDrawerItem : undefined}
-                    className={({ isActive }) => (isActive ? "active" : "")}
-                    onClick={() => {
-                      setDrawer(false);
-                      menuButton.current?.focus();
-                    }}
-                  >
-                    <Icon name={item.icon} />
-                    {item.label}
-                  </NavLink>
-                ))}
-              </nav>
-              <div className="health-summary">
-                <b>Workspace health</b>
-                {health ? (
-                  <>
-                    <span>
-                      {health.ffmpeg ? "âœ“" : "â—‹"} FFmpeg Â·{" "}
-                      {health.ffprobe ? "âœ“" : "â—‹"} ffprobe
-                    </span>
-                    <span>
-                      {health.gemini_key ? "âœ“" : "â—‹"} Gemini Â·{" "}
-                      {health.groq_key ? "âœ“" : "â—‹"} Groq
-                    </span>
-                  </>
-                ) : (
-                  <span>
-                    {healthLoading ? "Checking tools…" : "Checks unavailable"}
-                  </span>
-                )}
-              </div>
-            </aside>
-          </div>
-        )}
+        {drawer && <div className="drawer-overlay" onMouseDown={event => { if (event.target === event.currentTarget) { setDrawer(false); menuButton.current?.focus() } }}>
+          <aside className="drawer" aria-label="Main navigation">
+            <div className="drawer-heading">{APP_NAME}<button className="icon-button" aria-label="Close navigation" onClick={() => { setDrawer(false); menuButton.current?.focus() }}>{"\u00d7"}</button></div>
+            <nav>{navigation.map((item, index) => <NavLink key={item.to} to={item.to} end={item.end} ref={index === 0 ? firstDrawerItem : undefined} className={({ isActive }) => isActive ? "active" : ""} onClick={() => { setDrawer(false); menuButton.current?.focus() }}><Icon name={item.icon} />{item.label}</NavLink>)}</nav>
+            <div className="health-summary"><b>Workspace health</b>{health ? <><span>{health.ffmpeg ? "\u2713" : "\u25cb"} FFmpeg {"\u00b7"} {health.ffprobe ? "\u2713" : "\u25cb"} ffprobe</span><span>{health.gemini_key ? "\u2713" : "\u25cb"} Gemini {"\u00b7"} {health.groq_key ? "\u2713" : "\u25cb"} Groq</span></> : <span>{healthLoading ? "Checking tools..." : "Checks unavailable"}</span>}</div>
+          </aside>
+        </div>}
         <main className="shell">
           {error && (
             <div className="error" role="alert">

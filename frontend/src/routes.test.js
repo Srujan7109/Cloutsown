@@ -18,6 +18,13 @@ test('project links encode their ID and dashboard keeps its redirect', () => {
   assert.match(source, /path=\{ROUTES\.dashboard\}\s+element=\{<Navigate\s+to=\{ROUTES\.home\}/)
 })
 
+test('Creation Studio has a legacy redirect and schedule and analytics return to Home', () => {
+  assert.match(config, /newReel: 'studio'/)
+  assert.match(config, /legacyNewReel: `\$\{APP_BASE\}\/new`/)
+  assert.match(source, /path=\{ROUTES\.legacyNewReel\} element=\{<Navigate to=\{ROUTES\.newReel\} replace\/>\}/)
+  assert.equal((source.match(/<Navigate to=\{ROUTES\.home\} replace\/>/g) || []).length, 3)
+})
+
 test('unknown app paths and public paths both have a not-found route', () => {
   assert.match(source, /<Route path="\*" element=\{<AppNotFound\/>\}/)
   assert.match(source, /<Route path=\{ROUTES\.notFound\} element=\{<NotFound\/>\}/)

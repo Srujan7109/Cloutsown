@@ -16,8 +16,6 @@ function loadRoute(importer, name) {
 const HomePage = lazy(() => loadRoute(loadHomePage, 'HomePage'))
 const NewReelPage = lazy(() => loadRoute(() => import('./app/NewReelPage.jsx'), 'NewReelPage'))
 const ProjectPage = lazy(() => loadRoute(() => import('./app/ProjectPage.jsx'), 'ProjectPage'))
-const SchedulePage = lazy(() => loadRoute(() => import('./app/SchedulePage.jsx'), 'SchedulePage'))
-const AnalyticsPage = lazy(() => loadRoute(() => import('./app/AnalyticsPage.jsx'), 'AnalyticsPage'))
 
 class ShellLoadBoundary extends Component {
   state = { failed: false, error: null, info: null }
@@ -39,12 +37,11 @@ function RouteEffects() {
     const path = location.pathname
     const title = path === ROUTES.landing ? 'Home'
       : path === ROUTES.home ? 'Home'
-        : path === ROUTES.newReel ? 'New reel'
-          : path === ROUTES.schedule ? 'Schedule'
-            : path === ROUTES.analytics ? 'Analytics'
+        : path === ROUTES.newReel ? 'Creation Studio'
+          : path === ROUTES.schedule || path === ROUTES.analytics ? 'Home'
               : path.startsWith(`${APP_BASE}/project/`) ? 'Project'
                 : 'Page not found'
-    document.title = title === 'Home' && path === ROUTES.landing ? APP_NAME : `${title} · ${APP_NAME}`
+    document.title = title === 'Home' && path === ROUTES.landing ? APP_NAME : `${title} | ${APP_NAME}`
     if (location.hash) {
       const target = document.getElementById(location.hash.slice(1))
       if (target) {
@@ -71,11 +68,11 @@ function RouteSkeleton() {
 }
 
 function NotFound() {
-  return <main className="route-not-found"><div><p className="eyebrow">404 · NOT FOUND</p><h1 tabIndex="-1">We couldn’t find that page.</h1><p>That address may have changed. Head back to the start.</p><Link className="landing-button landing-button-primary" to={ROUTES.landing}>Go home</Link></div></main>
+  return <main className="route-not-found"><div><p className="eyebrow">404 | NOT FOUND</p><h1 tabIndex="-1">We couldn't find that page.</h1><p>That address may have changed. Head back to the start.</p><Link className="landing-button landing-button-primary" to={ROUTES.landing}>Go home</Link></div></main>
 }
 
 function AppNotFound() {
-  return <main className="shell route-not-found"><div><p className="eyebrow">PAGE NOT FOUND</p><h1 tabIndex="-1">That studio page isn’t here.</h1><Link to={ROUTES.home} className="primary">Go to Home</Link></div></main>
+  return <main className="shell route-not-found"><div><p className="eyebrow">PAGE NOT FOUND</p><h1 tabIndex="-1">That studio page isn't here.</h1><Link to={ROUTES.home} className="primary">Go to Home</Link></div></main>
 }
 
 export default function AppRoutes() {
@@ -90,10 +87,11 @@ export default function AppRoutes() {
           <Route index element={<HomePage/>}/>
           <Route path={ROUTE_SEGMENTS.newReel} element={<NewReelPage/>}/>
           <Route path={ROUTE_SEGMENTS.project} element={<ProjectPage/>}/>
-          <Route path={ROUTE_SEGMENTS.schedule} element={<SchedulePage/>}/>
-          <Route path={ROUTE_SEGMENTS.analytics} element={<AnalyticsPage/>}/>
+          <Route path={ROUTE_SEGMENTS.schedule} element={<Navigate to={ROUTES.home} replace/>}/>
+          <Route path={ROUTE_SEGMENTS.analytics} element={<Navigate to={ROUTES.home} replace/>}/>
           <Route path="*" element={<AppNotFound/>}/>
         </Route>
+        <Route path={ROUTES.legacyNewReel} element={<Navigate to={ROUTES.newReel} replace/>}/>
         <Route path={ROUTES.dashboard} element={<Navigate to={ROUTES.home} replace/>}/>
         <Route path={ROUTES.notFound} element={<NotFound/>}/>
       </Routes>

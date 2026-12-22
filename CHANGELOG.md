@@ -12,3 +12,4 @@
 - Added a public Cloutsown landing page and URL-based workspace navigation.
 - Hardened workspace routing for backend outages with request timeouts, recovery retries, route-level error handling, and per-page lazy loading.
 - Diagnose studio route crashes with visible boundary details and remove the landing-route import cycle.
+- Rename New reel to Creation Studio and bring schedule and performance cards into Home.

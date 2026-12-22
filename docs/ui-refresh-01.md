@@ -2,11 +2,11 @@
 
 ## 1. What changed
 
-Cloutsown has a compact top bar, a slide-out navigation drawer, and responsive Home, New reel, Schedule, and Analytics screens. Home puts projects first and keeps the calendar and reminders beside them on wide screens. New reel groups idea writing, suggestions, provider choice, readiness, active work, and the future own-video feature into cards. Existing project review and post-kit actions remain available.
+Cloutsown has a compact top bar, a slide-out navigation drawer, and responsive Home and Creation Studio screens. Home puts projects first and keeps the calendar and reminders beside them on wide screens. Creation Studio groups idea writing, suggestions, provider choice, readiness, active work, and the future own-video feature into cards. Existing project review and post-kit actions remain available.
 
 ## 2. How the screens are organised
 
-The top bar opens the drawer. The drawer contains Home, New reel, Schedule, and Analytics, plus a short tools and key check. Home contains the project filters and list, a month calendar, and a waiting list. New reel contains six cards. Schedule and Analytics keep their existing data and actions with the refreshed card style.
+The top bar opens the drawer. The drawer contains Home and Creation Studio, plus a short tools and key check. Home contains the project filters and list, a month calendar, and a waiting list. Creation Studio contains six cards. Schedule and Analytics now appear as cards on Home and keep their existing data and actions.
 
 ## 3. Colour choices and how to change colours
 
@@ -22,7 +22,7 @@ Ready check shows whether FFmpeg, ffprobe, and provider keys are configured, plu
 
 ## 6. Accessibility and small screens
 
-Drawer, calendar days, project actions, and forms work with a keyboard and show a focus ring. The drawer closes with Escape or a click on its overlay, and focus returns to its button. The calendar moves above the project list on narrow screens. New reel uses two columns on desktop and one column on phones.
+Drawer, calendar days, project actions, and forms work with a keyboard and show a focus ring. The drawer closes with Escape or a click on its overlay, and focus returns to its button. The calendar moves above the project list on narrow screens. Creation Studio uses two columns on desktop and one column on phones.
 
 ## 7. Limits
 

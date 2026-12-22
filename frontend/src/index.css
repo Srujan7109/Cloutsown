@@ -76,6 +76,7 @@ img, video, svg { max-width: 100%; }
 img, video { height: auto; }
 :where(p, h1, h2, h3, h4, label, strong, b, span, a, button, td, th) { overflow-wrap: anywhere; }
 :where(p) { max-inline-size: 75ch; }
-:focus-visible { outline: .1875rem solid var(--focus); outline-offset: .125rem; }
+:focus-visible { outline: .125rem solid var(--focus); outline-offset: .125rem; }
+.drawer :focus-visible { outline: .125rem solid var(--focus); outline-offset: .125rem; }
 #root { min-height: 100dvh; }
 h1, h2, h3, h4 { line-height: 1.2; }
