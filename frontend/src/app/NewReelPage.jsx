@@ -1,15 +1,12 @@
 import { useEffect, useRef } from 'react'
 import { Provider } from './Provider'
 import { useAppContext } from './AppContext'
-
-const label = value => (value || 'unknown').replaceAll('_', ' ')
+import { Board } from '../board/Board'
 
 export function NewReelPage() {
   const { health, healthLoading, provider, setProvider, form, setForm, createReel, busy, ideaLoading, ideaError, suggestions,
-    suggestionsError, suggestionLoading, makeSuggestions, loadSavedSuggestions, projects, projectsLoading, openProject, offline, error, retryToken } = useAppContext()
+    suggestionsError, suggestionLoading, makeSuggestions, loadSavedSuggestions, projects, projectsLoading, offline, error, retryToken } = useAppContext()
   const ideaHeading = useRef(null)
-  const recent = projects.filter(project => project.status !== 'invalid' && project.status !== 'posted')
-    .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '')).slice(0, 5)
 
   useEffect(() => { if (!offline) loadSavedSuggestions() }, [loadSavedSuggestions, offline, retryToken])
   function useIdea(idea) {
@@ -19,6 +16,7 @@ export function NewReelPage() {
 
   return <>
     <div className="page-title"><span className="eyebrow">CREATE AND ORGANISE</span><h1 tabIndex="-1">Creation Studio</h1></div>
+    <Board projects={projects} projectsLoading={projectsLoading} offline={offline} error={error}/>
     <div className="new-grid">
       <section className="card workflow-card"><span className="eyebrow">START WITH A STORY</span><h2 ref={ideaHeading} tabIndex="-1">Idea</h2><p className="card-description">Turn your idea into a script and run it to approval.</p>
         {ideaError && !error && !offline && <p className="inline-error" role="alert">{ideaError}</p>}
@@ -38,10 +36,6 @@ export function NewReelPage() {
       <section className="card workflow-card"><span className="eyebrow">LOCAL SETUP</span><h2>Ready check</h2><p className="card-description">Tools and media found in this workspace.</p>
         {health ? <div className="ready-list"><span>{health.ffmpeg ? 'OK' : 'o'} FFmpeg</span><span>{health.ffprobe ? 'OK' : 'o'} ffprobe</span><span>{health.gemini_key ? 'OK' : 'o'} Gemini key</span><span>{health.groq_key ? 'OK' : 'o'} Groq key</span><span>Gameplay clips: {health.gameplay_clips ?? 0}</span><span>Music tracks: {health.music_tracks ?? 0} {!health.music_tracks && '(optional)'}</span></div>
           : offline || !healthLoading ? <p className="empty">Workspace checks will appear when the backend is reachable.</p> : <p className="empty">Checking tools...</p>}
-      </section>
-      <section className="card workflow-card"><span className="eyebrow">YOUR PIPELINE</span><h2>In progress</h2><p className="card-description">Your five most recent projects that are not posted.</p>
-        {projectsLoading ? <p className="empty">Loading projects...</p> : recent.map(project => <div className="progress-row" key={project.id}><span>{project.hook || project.idea || project.id}</span><span className={`badge status-${project.status}`}>{label(project.status)}</span><button onClick={() => openProject(project.id)}>Open</button></div>)}
-        {!projectsLoading && !recent.length && <p className="empty">Nothing in progress.</p>}
       </section>
       <section className="card workflow-card disabled-card" aria-disabled="true"><span className="eyebrow">PLANNED</span><h2>Your own video <small>Coming soon</small></h2><p>Edit your own footage for the tech account. Planned for a later step.</p></section>
     </div>

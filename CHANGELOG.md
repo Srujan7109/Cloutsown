@@ -16,3 +16,4 @@
 - Rename New reel to Creation Studio and bring schedule and performance cards into Home.
 
 - Fixed JSX text arrows across the landing page so the frontend compiles cleanly.
+- Added a read-only production board to Creation Studio with idea and project status columns.
