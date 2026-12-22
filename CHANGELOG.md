@@ -19,3 +19,4 @@
 - Added a read-only production board to Creation Studio with idea and project status columns.
 - Added project card move menus with approval, scheduling, posting, and undo actions.
 - Added board search and filters, attention items, production step indicators, and native legal-move dragging.
+- Connected board ideas to Creation Studio with save, edit, delete, and provider-based start actions; documented board checks and structure.

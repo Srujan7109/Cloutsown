@@ -19,7 +19,8 @@ test('board columns cover the requested project statuses in order', () => {
   assert.deepEqual(boardColumns.slice(1).map(column => column.statuses), [
     ['script_pending'], ['script_approved', 'voice_done', 'captions_done'], ['video_pending_approval'], ['video_approved'], ['scheduled'], ['posted'],
   ])
-  assert.ok(boardColumns.every(column => column.readOnly && column.enabled))
+  assert.ok(boardColumns.slice(1).every(column => column.readOnly && column.enabled))
+  assert.equal(boardColumns[0].readOnly, false)
 })
 
 test('board fetches ideas once and gives the board keyboard and region affordances', async () => {
@@ -41,4 +42,13 @@ test('board exposes responsive native drag, shared move actions, filters and att
   assert.match(source, /Search<input type="search"/)
   assert.match(source, /<option value="planned">Planned time/)
   assert.match(source, /board-stepper is-running/)
+})
+
+test('ideas can be saved, edited, deleted and started from the board', async () => {
+  const source = await readFile(new URL('./Board.jsx', import.meta.url), 'utf8')
+  assert.match(source, /api\.createIdea\(ideaForm\)/)
+  assert.match(source, /api\.updateIdea\(item\.id/)
+  assert.match(source, /api\.deleteIdea\(item\.id\)/)
+  assert.match(source, /api\.startIdea\(item\.id, provider\)/)
+  assert.match(source, /className="idea-actions"/)
 })

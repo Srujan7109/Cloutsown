@@ -1,5 +1,5 @@
 export const boardColumns = [
-  { id: 'ideas', title: 'Ideas', hint: 'Story ideas waiting to become scripts.', statuses: [], readOnly: true, enabled: true },
+  { id: 'ideas', title: 'Ideas', hint: 'Story ideas waiting to become scripts.', statuses: [], readOnly: false, enabled: true },
   { id: 'script_review', title: 'Script review', hint: 'Scripts waiting for your approval.', statuses: ['script_pending'], readOnly: true, enabled: true },
   { id: 'building', title: 'Building', hint: 'Approved scripts moving through production.', statuses: ['script_approved', 'voice_done', 'captions_done'], readOnly: true, enabled: true },
   { id: 'video_review', title: 'Video review', hint: 'Videos waiting for your approval.', statuses: ['video_pending_approval'], readOnly: true, enabled: true },
