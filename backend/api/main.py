@@ -18,6 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from api.ideas import router as ideas_router
 from pipeline import controller
 from stations.llm import LLMError, generate_text
 from stations.script.generator import edit_script
@@ -37,6 +38,8 @@ JOB_LOCK = threading.Lock()
 JOB = {"state": "idle", "project": None, "action": None, "step": None,
        "started_at": None, "finished_at": None, "error": None, "failed_station": None}
 SUGGESTIONS_PATH = controller.BACKEND.parent / "data" / "suggestions.json"
+
+app.include_router(ideas_router)
 
 
 @app.on_event("startup")
@@ -244,6 +247,10 @@ def project_detail(project_id: str) -> dict:
 
 @app.post("/api/projects", status_code=202)
 def create_project(payload: NewProject) -> dict:
+    return _start_project(payload)
+
+
+def _start_project(payload: NewProject, after_success=None) -> dict:
     def operation():
         JOB["step"] = "script"
         before = {p.resolve() for p in PROJECTS.iterdir() if p.is_dir()} if PROJECTS.exists() else set()
@@ -260,6 +267,8 @@ def create_project(payload: NewProject) -> dict:
             raise
         JOB["project"] = folder.name
         _run_until_gate(folder)
+        if after_success:
+            after_success()
     _start_job("new", "create", operation)
     return {"state": "running", "project": "new", "action": "create"}
 

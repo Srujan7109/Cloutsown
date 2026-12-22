@@ -5,6 +5,7 @@
 - Step 5: Added a resumable pipeline controller with explicit script and video approval gates.
 - Step 6: Added a local dashboard and FastAPI API backed by project folders, with approvals, analytics, and story suggestions.
 - Step 7: Added the local owner-controlled post kit, manual results tracking, schedule, and analytics.
+- Added a persistent ideas store with CRUD routes and background project creation.
 
 - Refreshed the Cloutsown dashboard shell, calendar, and New reel workspace.
 
