@@ -2,13 +2,13 @@
   "providers": {
     "gemini": {
       "key_env": "GEMINI_API_KEY",
-      "model": "gemini-3.8-flash",
+      "model": "gemini-3.6-flash",
       "timeout_seconds": 90
     },
     "groq": {
       "key_env": "GROQ_API_KEY",
-      "model": "openai/gpt-oss-20b",
-      "timeout_seconds": 90
+      "model": "openai/gpt-oss-120b",
+      "timeout_seconds": 45
     }
   }
 }
