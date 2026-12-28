@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import threading
+import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
@@ -23,6 +24,10 @@ from stations.llm import LLMError, generate_text
 from stations.script.generator import edit_script
 from stations.script.validator import ScriptValidationError
 from stations.postkit import core as postkit
+from stations.ideachat import generator as ideachat_generator
+from stations.ideachat import parser as ideachat_parser
+from stations.ideachat import store as series_store
+from stations.ideachat.settings import CONFIG as IDEACHAT_CONFIG, validate_settings as validate_ideachat_settings
 
 app = FastAPI(title="Reelflow local dashboard")
 app.add_middleware(
@@ -37,6 +42,8 @@ JOB_LOCK = threading.Lock()
 JOB = {"state": "idle", "project": None, "action": None, "step": None,
        "started_at": None, "finished_at": None, "error": None, "failed_station": None}
 SUGGESTIONS_PATH = controller.BACKEND.parent / "data" / "suggestions.json"
+IDEACHAT_LAST_CALL = 0.0
+IDEACHAT_CALL_LOCK = threading.Lock()
 
 
 
@@ -88,6 +95,29 @@ class ResultEntry(BaseModel):
     avg_watch_sec: float | None = None
     follows: int | None = None
     logged_at: str | None = None
+
+
+class IdeaParseRequest(BaseModel):
+    text: str = ""
+    settings: dict = Field(default_factory=dict)
+
+
+class IdeaGenerateRequest(BaseModel):
+    provider: Literal["gemini", "groq"] = "gemini"
+    settings: dict = Field(default_factory=dict)
+    notes: str = ""
+
+
+class IdeaRefineRequest(BaseModel):
+    provider: Literal["gemini", "groq"] = "gemini"
+    settings: dict = Field(default_factory=dict)
+    ideas: list[dict]
+    instruction: str
+
+
+class SeriesRequest(BaseModel):
+    idea: dict
+    settings: dict = Field(default_factory=dict)
 
 
 def _script(folder: Path) -> dict:
@@ -689,3 +719,92 @@ def generate_suggestions(payload: SuggestRequest) -> dict:
     SUGGESTIONS_PATH.parent.mkdir(parents=True, exist_ok=True)
     SUGGESTIONS_PATH.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return result
+
+
+def _ideachat_recent() -> list[dict]:
+    recent = [{"title": item.get("title", ""), "hook": ""} for item in series_store.list_series()[:10]]
+    for folder in _all_projects():
+        if _script_error(folder):
+            continue
+        item = _project_summary(folder)
+        recent.append({"title": item.get("idea", ""), "hook": item.get("hook", "")})
+        if len(recent) >= 10:
+            break
+    return recent[:10]
+
+
+def _ideachat_call(provider: str, operation):
+    global IDEACHAT_LAST_CALL
+    model_config = json.loads((controller.BACKEND / "config" / "models.json").read_text(encoding="utf-8"))["providers"][provider]
+    with IDEACHAT_CALL_LOCK:
+        now = time.monotonic()
+        wait = 3.0 - (now - IDEACHAT_LAST_CALL)
+        if wait > 0:
+            raise HTTPException(429, detail={"provider": provider, "model": model_config["model"], "message": "Please wait 3 seconds between Idea Chat provider calls."})
+        IDEACHAT_LAST_CALL = now
+    try:
+        return operation()
+    except LLMError as exc:
+        message = str(exc)
+        match = re.search(r"request failed \(([^)]+)\):\s*(.*)$", message)
+        raise HTTPException(502, detail={"provider": provider, "model": model_config["model"], "status": match.group(1) if match else 502, "message": match.group(2) if match else message}) from exc
+    except ValueError as exc:
+        raise HTTPException(502, detail={"provider": provider, "model": model_config["model"], "status": 502, "message": str(exc)}) from exc
+
+
+@app.post("/api/ideachat/parse")
+def ideachat_parse(payload: IdeaParseRequest) -> dict:
+    return ideachat_parser.parse_brief(payload.text, payload.settings)
+
+
+@app.post("/api/ideachat/generate")
+def ideachat_generate(payload: IdeaGenerateRequest) -> dict:
+    settings = validate_ideachat_settings(payload.settings)
+    ideas = _ideachat_call(payload.provider, lambda: ideachat_generator.generate_ideas(payload.provider, settings, payload.notes, _ideachat_recent()))
+    return {"provider": payload.provider, "model": json.loads((controller.BACKEND / "config" / "models.json").read_text(encoding="utf-8"))["providers"][payload.provider]["model"], "ideas": ideas}
+
+
+@app.post("/api/ideachat/refine")
+def ideachat_refine(payload: IdeaRefineRequest) -> dict:
+    if len(payload.instruction) > 600:
+        raise HTTPException(422, detail={"error": "Instruction must be at most 600 characters"})
+    settings = validate_ideachat_settings(payload.settings)
+    ideas = _ideachat_call(payload.provider, lambda: ideachat_generator.refine_ideas(payload.provider, settings, payload.ideas, payload.instruction, _ideachat_recent()))
+    return {"provider": payload.provider, "model": json.loads((controller.BACKEND / "config" / "models.json").read_text(encoding="utf-8"))["providers"][payload.provider]["model"], "ideas": ideas}
+
+
+@app.post("/api/series")
+def create_series(payload: SeriesRequest) -> dict:
+    settings = validate_ideachat_settings(payload.settings)
+    try:
+        idea = ideachat_generator.validate_ideas([payload.idea], {**settings, "count": 1, "parts": len(payload.idea.get("parts", []))})[0]
+        return series_store.save_series(idea, settings)
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise HTTPException(422, detail={"error": f"Invalid generated idea: {exc}"}) from exc
+
+
+@app.get("/api/series")
+def list_series() -> dict:
+    return {"series": series_store.list_series()}
+
+
+@app.get("/api/series/{series_id}")
+def read_series(series_id: str) -> dict:
+    try:
+        value = series_store.get_series(series_id)
+    except ValueError as exc:
+        raise HTTPException(400, detail={"error": str(exc)}) from exc
+    if value is None:
+        raise HTTPException(404, detail={"error": "Series not found"})
+    return value
+
+
+@app.delete("/api/series/{series_id}")
+def remove_series(series_id: str) -> dict:
+    try:
+        removed = series_store.delete_series(series_id)
+    except ValueError as exc:
+        raise HTTPException(400, detail={"error": str(exc)}) from exc
+    if not removed:
+        raise HTTPException(404, detail={"error": "Series not found"})
+    return {"deleted": True, "id": series_id}

@@ -23,3 +23,4 @@
 - Connected board ideas to Creation Studio with save, edit, delete, and provider-based start actions; documented board checks and structure.
 - Removed the pipeline board and the ideas store; kept in git history, tag board-v1
 - Made story suggestions tolerant of provider JSON variations and damaged local data, with repair retries and visible provider errors.
+- Added Idea Chat parsing, validated story generation and refinement, and local series storage routes.

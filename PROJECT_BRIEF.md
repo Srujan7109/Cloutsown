@@ -242,6 +242,7 @@ Commit after each working step with a clear message.
 - The pipeline controller lives in `backend/pipeline/`, run with `python -m pipeline`.
 - The Step 6 dashboard runs locally on `127.0.0.1` with no login; project data stays in local folders.
 - Step 7 is a local post kit and owner-entered results tracker; Instagram actions remain manual.
+- The idea chat lives in backend/stations/ideachat/ and series are stored in data/series/.
 
 ## 15. Open issues
 

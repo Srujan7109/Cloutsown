@@ -1,0 +1,9 @@
+{
+  "limits": {"count": {"min": 1, "max": 10, "default": 5}, "parts": {"min": 1, "max": 8, "default": 1}, "seconds_per_part": {"min": 34, "max": 50, "default": 40}, "max_notes_chars": 600, "max_series": 100},
+  "defaults": {"genre": "Suspense", "tone": "suspenseful", "account": "stories", "style": "first-person, Reddit-style, simple spoken language"},
+  "genres": {
+    "horror": ["horror", "scary"], "suspense": ["suspense", "suspenseful"], "mystery": ["mystery", "mysterious"], "thriller": ["thriller", "thrilling"], "revenge": ["revenge", "revengeful"], "drama": ["drama", "dramatic"], "romance": ["romance", "romantic"], "comedy": ["comedy", "funny"], "sci-fi": ["sci-fi", "sci fi", "science fiction"], "creepy": ["creepy"], "paranormal": ["paranormal", "supernatural"]
+  },
+  "tones": ["suspenseful", "eerie", "dark", "lighthearted", "dramatic", "romantic", "funny", "hopeful", "tense", "mysterious"],
+  "number_words": {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
+}
