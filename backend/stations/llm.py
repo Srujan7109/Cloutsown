@@ -28,6 +28,7 @@ def _provider_error(provider: str, model: str, key: str, exc: Exception) -> str:
     message = re.sub(r"(?i)(bearer\s+)[^\s,;]+", r"\1[redacted]", message)
     message = message.replace(key, "[redacted]") if key else message
     message = re.sub(r"(?i)(api[_ -]?key\s*[:=]\s*)[^\s,;]+", r"\1[redacted]", message)
+    message = re.sub(r"(?i)((?:access[_ -]?)?token\s*[:=]\s*)[^\s,;]+", r"\1[redacted]", message)
     return f"{provider}: model '{model}' request failed ({status}): {message}"
 
 

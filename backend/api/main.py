@@ -126,7 +126,7 @@ def _project_path(project_id: str) -> Path:
 def _read_json(folder: Path, filename: str) -> dict | list | None:
     try:
         return json.loads((folder / filename).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except (OSError, UnicodeError, json.JSONDecodeError):
         return None
 
 
@@ -599,15 +599,31 @@ def analytics() -> dict:
 
 
 def _validated_suggestions(raw: str) -> list[dict]:
-    value = json.loads(raw)
-    if not isinstance(value, list) or len(value) != 5:
-        raise ValueError("Response must be a JSON array of exactly five ideas")
+    value = None
+    decoder = json.JSONDecoder()
+    cleaned = re.sub(r"```(?:json)?\s*|```", "", raw, flags=re.IGNORECASE)
+    for index, character in enumerate(cleaned):
+        if character not in "[{":
+            continue
+        try:
+            candidate, _ = decoder.raw_decode(cleaned[index:])
+        except json.JSONDecodeError:
+            continue
+        if isinstance(candidate, (list, dict)):
+            value = candidate
+            break
+    if isinstance(value, dict):
+        value = value.get("ideas")
+    if not isinstance(value, list) or not 3 <= len(value) <= 8:
+        raise ValueError("Response must contain between three and eight ideas")
     result = []
     seen = set()
     for item in value:
         if not isinstance(item, dict) or not isinstance(item.get("genre"), str) or not item["genre"].strip() or not isinstance(item.get("idea"), str) or not item["idea"].strip():
             raise ValueError("Every idea must contain non-empty genre and idea strings")
         idea = item["idea"].strip()
+        if len(idea) > 300:
+            raise ValueError("Each idea must be at most 300 characters")
         if idea.casefold() in seen:
             raise ValueError("Ideas must be distinct")
         seen.add(idea.casefold())
@@ -618,26 +634,57 @@ def _validated_suggestions(raw: str) -> list[dict]:
 @app.get("/api/suggestions")
 def suggestions() -> dict:
     try:
-        return json.loads(SUGGESTIONS_PATH.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        value = json.loads(SUGGESTIONS_PATH.read_text(encoding="utf-8"))
+        if isinstance(value, dict) and isinstance(value.get("ideas"), list):
+            value["ideas"] = _validated_suggestions(json.dumps(value["ideas"], ensure_ascii=False))
+            return value
+        raise ValueError("Invalid suggestions data")
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError):
+        if SUGGESTIONS_PATH.exists():
+            backup = SUGGESTIONS_PATH.with_suffix(SUGGESTIONS_PATH.suffix + ".bak")
+            shutil.copy2(SUGGESTIONS_PATH, backup)
         return {"generated_at": None, "provider": None, "ideas": []}
 
 
 @app.post("/api/suggestions/generate")
 def generate_suggestions(payload: SuggestRequest) -> dict:
     _require_idle()
-    context = [{"genre": item["genre"], "hook": item["hook"],
-                "latest_views": (item.get("latest_results") or {}).get("views")}
-               for item in [_project_summary(p) for p in _all_projects() if not _script_error(p)][:10]]
+    context = []
+    for folder in _all_projects():
+        if _script_error(folder):
+            continue
+        item = _project_summary(folder)
+        latest = item.get("latest_results")
+        context.append({"genre": item.get("genre") or "", "hook": item.get("hook") or "",
+                        "latest_views": latest.get("views") if isinstance(latest, dict) else None})
+        if len(context) == 10:
+            break
     prompt_template = (controller.BACKEND / "config" / "suggestions_prompt.md").read_text(encoding="utf-8")
     prompt = prompt_template.format(projects=json.dumps(context, ensure_ascii=False))
+    config = json.loads((controller.BACKEND / "config" / "models.json").read_text(encoding="utf-8"))
+    model = config["providers"][payload.provider]["model"]
     try:
-        raw, _model = generate_text(payload.provider, prompt)
-        ideas = _validated_suggestions(raw)
+        raw, _returned_model = generate_text(payload.provider, prompt)
+        try:
+            ideas = _validated_suggestions(raw)
+        except ValueError as first_error:
+            raw, _returned_model = generate_text(payload.provider, prompt + "\n\nRepair instruction: Return only valid JSON with 3 to 8 objects, each with non-empty genre and idea strings; each idea must be at most 300 characters.")
+            try:
+                ideas = _validated_suggestions(raw)
+            except ValueError as second_error:
+                raise ValueError(f"Could not generate valid suggestions after repair: {second_error}") from first_error
     except LLMError as exc:
-        raise HTTPException(502, detail={"error": str(exc)}) from exc
+        match = re.search(r"request failed \(([^)]+)\):\s*(.*)$", str(exc))
+        provider_status = match.group(1) if match else ("401" if "Missing " in str(exc) else "unknown")
+        message = match.group(2) if match else str(exc)
+        if provider_status == "429":
+            message = "Quota is used up. Try the other provider. " + message
+        raise HTTPException(502, detail={"provider": payload.provider, "model": model,
+                                         "status": int(provider_status) if provider_status.isdigit() else provider_status,
+                                         "http_status": 502, "message": message}) from exc
     except (ValueError, json.JSONDecodeError) as exc:
-        raise HTTPException(502, detail={"error": f"Could not generate valid suggestions: {exc}"}) from exc
+        raise HTTPException(502, detail={"provider": payload.provider, "model": model,
+                                         "status": 502, "message": f"Could not generate valid suggestions: {exc}"}) from exc
     result = {"generated_at": datetime.now(timezone.utc).isoformat(), "provider": payload.provider, "ideas": ideas}
     SUGGESTIONS_PATH.parent.mkdir(parents=True, exist_ok=True)
     SUGGESTIONS_PATH.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

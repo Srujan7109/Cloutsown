@@ -19,7 +19,7 @@ async function request(path, options = {}) {
     const data = await response.json().catch(() => ({}))
     if (!response.ok) {
       const detail = data.detail
-      const message = detail?.error || (typeof detail === 'string' ? detail : detail ? JSON.stringify(detail) : data.error || `Request failed (${response.status})`)
+      const message = detail?.message || detail?.error || (typeof detail === 'string' ? detail : detail ? JSON.stringify(detail) : data.error || `Request failed (${response.status})`)
       const error = new Error(message)
       error.status = response.status
       throw error

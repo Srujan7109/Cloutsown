@@ -27,7 +27,7 @@ export function NewReelPage() {
         </form>
       </section>
       <section className="card workflow-card"><span className="eyebrow">FRESH STARTS</span><h2>Suggestions</h2><p className="card-description">Fresh story ideas based on recent genres and hooks.</p>
-        {suggestionsError && !error && !offline && <p className="inline-error" role="alert">{suggestionsError}</p>}
+        {suggestionsError && <p className="inline-error" role="alert">{suggestionsError}</p>}
         <button className="primary" disabled={busy || suggestionLoading} onClick={makeSuggestions}>{suggestionLoading ? 'Generating...' : 'Generate 5 ideas'}</button>
         {suggestions?.generated_at && <p className="muted">Generated {suggestions.generated_at}</p>}
         {suggestions?.ideas?.length ? <div className="suggestions">{suggestions.ideas.map((idea, index) => <article className="idea-card" key={`${idea.idea}-${index}`}><span className="eyebrow">{idea.genre}</span><p>{idea.idea}</p><button disabled={busy} onClick={() => useIdea(idea)}>Use this idea</button></article>)}</div> : !suggestionLoading && <p className="empty">No ideas generated yet.</p>}
