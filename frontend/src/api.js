@@ -22,6 +22,7 @@ async function request(path, options = {}) {
       const message = detail?.message || detail?.error || (typeof detail === 'string' ? detail : detail ? JSON.stringify(detail) : data.error || `Request failed (${response.status})`)
       const error = new Error(message)
       error.status = response.status
+      error.detail = detail
       throw error
     }
     return data
@@ -50,4 +51,11 @@ export const api = {
   create: (body) => request('/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   action: (id, path, method = 'POST', body) => request(`/api/projects/${encodeURIComponent(id)}/${path}`, { method, headers: { 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) }),
   generateSuggestions: (provider) => request('/api/suggestions/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider }) }),
+  ideaChatParse: (text, settings) => request('/api/ideachat/parse', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, settings }) }),
+  ideaChatGenerate: (provider, settings, notes = '') => request('/api/ideachat/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider, settings, notes }) }),
+  ideaChatRefine: (provider, settings, ideas, instruction) => request('/api/ideachat/refine', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider, settings, ideas, instruction }) }),
+  series: () => request('/api/series'),
+  createSeries: (idea, settings) => request('/api/series', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idea, settings }) }),
+  getSeries: (id) => request(`/api/series/${encodeURIComponent(id)}`),
+  deleteSeries: (id) => request(`/api/series/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 }

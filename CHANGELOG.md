@@ -24,3 +24,4 @@
 - Removed the pipeline board and the ideas store; kept in git history, tag board-v1
 - Made story suggestions tolerant of provider JSON variations and damaged local data, with repair retries and visible provider errors.
 - Added Idea Chat parsing, validated story generation and refinement, and local series storage routes.
+- Added a responsive Idea Chat panel to Creation Studio with reusable parts and saved series.

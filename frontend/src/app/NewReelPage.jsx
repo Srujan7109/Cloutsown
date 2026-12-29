@@ -1,11 +1,14 @@
-import { useEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useRef } from 'react'
 import { Provider } from './Provider'
 import { useAppContext } from './AppContext'
+
+const IdeaChat = lazy(() => import('./IdeaChat.jsx').then(module => ({ default: module.IdeaChat })))
 
 export function NewReelPage() {
   const { health, healthLoading, provider, setProvider, form, setForm, createReel, busy, ideaLoading, ideaError, suggestions,
     suggestionsError, suggestionLoading, makeSuggestions, loadSavedSuggestions, projects, projectsLoading, openProject, offline, error, retryToken } = useAppContext()
   const ideaHeading = useRef(null)
+  const ideaSection = useRef(null)
   const label = value => (value || 'unknown').replaceAll('_', ' ')
   const recent = projects.filter(project => project.status !== 'invalid' && project.status !== 'posted')
     .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '')).slice(0, 5)
@@ -15,10 +18,17 @@ export function NewReelPage() {
     setForm({ genre: idea.genre, idea: idea.idea, summary: '' })
     requestAnimationFrame(() => ideaHeading.current?.focus())
   }
+  function usePart(idea, part) {
+    const facts = [idea.bible?.logline, idea.bible?.setting, ...(idea.bible?.facts_to_keep || []), part.beats, part.resolution || part.cliffhanger].filter(Boolean)
+    setForm({ genre: idea.genre || '', idea: `${part.title}: ${idea.hook || ''}`.slice(0, 600), summary: facts.join(' ').slice(0, 400) })
+    ideaSection.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    requestAnimationFrame(() => ideaHeading.current?.focus())
+  }
   return <>
     <div className="page-title"><span className="eyebrow">CREATE AND ORGANISE</span><h1 tabIndex="-1">Creation Studio</h1></div>
     <div className="new-grid">
-      <section className="card workflow-card"><span className="eyebrow">START WITH A STORY</span><h2 ref={ideaHeading} tabIndex="-1">Idea</h2><p className="card-description">Turn your idea into a script and run it to approval.</p>
+      <Suspense fallback={<section className="card workflow-card idea-chat-card" aria-busy="true"><span className="spinner"/> Loading Idea chat...</section>}><IdeaChat provider={provider} setProvider={setProvider} health={health} offline={offline} onUsePart={usePart}/></Suspense>
+      <section className="card workflow-card" ref={ideaSection}><span className="eyebrow">START WITH A STORY</span><h2 ref={ideaHeading} tabIndex="-1">Idea</h2><p className="card-description">Turn your idea into a script and run it to approval.</p>
         {ideaError && !error && !offline && <p className="inline-error" role="alert">{ideaError}</p>}
         <form onSubmit={createReel}><label>Genre<input required value={form.genre} onChange={event => setForm({ ...form, genre: event.target.value })} placeholder="Mystery"/></label>
           <label>Idea<textarea required value={form.idea} onChange={event => setForm({ ...form, idea: event.target.value })} placeholder="A voice message arrives from tomorrow..."/></label>
